@@ -10,6 +10,7 @@ export async function GET(request: Request) {
     const page = parseInt(searchParams.get("page") || "0");
     const limit = parseInt(searchParams.get("limit") || "10");
 
+    // Query Builder
     let query = supabase
         .from('posts')
         .select(`
@@ -20,12 +21,16 @@ export async function GET(request: Request) {
         `)
         .eq('is_deleted', false);
 
+    // Follower Feed explicitly forces "new" sort behavior
+    const isNewSort = sort === 'new' || !!follower;
+
     // Sort order
-    if (sort === 'new') {
+    if (isNewSort) {
         query = query.order('created_at', { ascending: false });
     } else {
-        // Trending/Hot feed
-        query = query.order('hot_score', { ascending: false }).order('created_at', { ascending: false });
+        // Trending/Hot feed 
+        // Force vote_score primarily, so negative posts don't overshadow top positive ones
+        query = query.order('vote_score', { ascending: false }).order('created_at', { ascending: false });
     }
 
     // Follower Feed

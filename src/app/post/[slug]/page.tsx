@@ -9,10 +9,11 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3 } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 import MentionTextarea from "@/app/components/MentionTextarea";
+import Modal from "@/app/components/Modal";
 
 interface CommentItemProps {
     comment: Comment;
@@ -23,9 +24,10 @@ interface CommentItemProps {
     onDelete: (id: string) => Promise<void>;
     replyingTo: string | null;
     setReplyingTo: (id: string | null) => void;
+    onAlert: (message: string) => void;
 }
 
-function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete, replyingTo, setReplyingTo }: CommentItemProps) {
+function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete, replyingTo, setReplyingTo, onAlert }: CommentItemProps) {
 
     const [replyContent, setReplyContent] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -61,7 +63,7 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
                 <MarkdownRenderer content={comment.content} />
                 <div className="flex items-center gap-4 mt-1">
                     <button
-                        onClick={() => user ? setReplyingTo(isReplying ? null : comment.id) : alert("Inicia sesión para responder")}
+                        onClick={() => user ? setReplyingTo(isReplying ? null : comment.id) : onAlert("Inicia sesión para responder")}
                         className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
                     >
                         {isReplying ? "Cancelar" : "Responder"}
@@ -108,6 +110,7 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
                             onDelete={onDelete}
                             replyingTo={replyingTo}
                             setReplyingTo={setReplyingTo}
+                            onAlert={onAlert}
                         />
                     ))}
                 </div>
@@ -137,6 +140,8 @@ export default function PostPage() {
     const [replyingTo, setReplyingTo] = useState<string | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
     const [followLoading, setFollowLoading] = useState(false);
+
+    const [alertState, setAlertState] = useState<{ message: string; onConfirm?: () => void } | null>(null);
 
     useEffect(() => {
         const checkUser = async () => {
@@ -212,7 +217,10 @@ export default function PostPage() {
     }, [slug]);
 
     const handleVote = async (value: number) => {
-        if (!user) return alert("Inicia sesión para votar");
+        if (!user) {
+            setAlertState({ message: "Inicia sesión para votar" });
+            return;
+        }
 
         const newValue = userVote === value ? 0 : value;
         const scoreDiff = newValue - userVote;
@@ -243,8 +251,7 @@ export default function PostPage() {
             }
         } catch (err: any) {
             console.error(err);
-            alert(err.message);
-            // Revert on error
+            setAlertState({ message: err.message });
             setScore(prev => prev - scoreDiff);
             setUserVote(userVote);
         }
@@ -282,8 +289,11 @@ date: ${new Date(post.created_at).toISOString()}
         URL.revokeObjectURL(url);
     };
 
-    const handleFollow = async () => {
-        if (!user) return alert("Inicia sesión para seguir");
+    const toggleFollow = async () => {
+        if (!user) {
+            setAlertState({ message: "Inicia sesión para seguir a este usuario" });
+            return;
+        }
         if (user.id === post?.user_id) return;
 
         setFollowLoading(true);
@@ -305,7 +315,10 @@ date: ${new Date(post.created_at).toISOString()}
     };
 
     const handleComment = async (parentId: string | null = null, contentOverride: string | null = null) => {
-        if (!user) return alert("Inicia sesión para comentar");
+        if (!user) {
+            setAlertState({ message: "Inicia sesión para comentar" });
+            return;
+        }
 
         const finalContent = contentOverride || commentContent;
         if (!finalContent.trim()) return;
@@ -337,7 +350,7 @@ date: ${new Date(post.created_at).toISOString()}
             if (!contentOverride) setCommentContent("");
         } catch (err: any) {
             console.error(err);
-            alert(err.message);
+            setAlertState({ message: err.message });
         } finally {
             if (!contentOverride) setSubmittingComment(false);
         }
@@ -356,46 +369,52 @@ date: ${new Date(post.created_at).toISOString()}
     };
 
     const handleDeletePost = async () => {
-        if (!confirm("¿Estás seguro de que deseas eliminar esta publicación? Esta acción no se puede deshacer.")) return;
-
-        try {
-            const token = await authService.getToken();
-            const res = await fetch(`/api/posts/${post!.id}`, {
-                method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || "Error al eliminar la publicación");
+        setAlertState({
+            message: "¿Estás seguro de que deseas eliminar esta publicación? Esta acción no se puede deshacer.",
+            onConfirm: async () => {
+                try {
+                    const token = await authService.getToken();
+                    const res = await fetch(`/api/posts/${post!.id}`, {
+                        method: "DELETE",
+                        headers: { "Authorization": `Bearer ${token}` }
+                    });
+                    if (!res.ok) {
+                        const data = await res.json().catch(() => ({}));
+                        throw new Error(data.error || "Error al eliminar la publicación");
+                    }
+                    window.location.href = "/";
+                } catch (err: any) {
+                    console.error(err);
+                    setAlertState({ message: err.message || "No se pudo eliminar." });
+                }
             }
-            window.location.href = "/";
-        } catch (err: any) {
-            console.error(err);
-            alert(err.message);
-        }
+        });
     };
 
     const handleDeleteComment = async (commentId: string) => {
-        if (!confirm("¿Estás seguro de que deseas eliminar este comentario?")) return;
-
-        try {
-            const token = await authService.getToken();
-            const res = await fetch(`/api/comments/${commentId}`, {
-                method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || "Error al eliminar el comentario");
+        setAlertState({
+            message: "¿Estás seguro de que deseas eliminar este comentario?",
+            onConfirm: async () => {
+                try {
+                    const token = await authService.getToken();
+                    const res = await fetch(`/api/comments/${commentId}`, {
+                        method: "DELETE",
+                        headers: { "Authorization": `Bearer ${token}` }
+                    });
+                    if (!res.ok) {
+                        const data = await res.json().catch(() => ({}));
+                        throw new Error(data.error || "Error al eliminar el comentario");
+                    }
+                    setPost({
+                        ...post!,
+                        comments: post!.comments.filter((c) => c.id !== commentId)
+                    });
+                } catch (err: any) {
+                    console.error(err);
+                    setAlertState({ message: err.message || "Error al borrar comentario." });
+                }
             }
-            setPost({
-                ...post!,
-                comments: post!.comments.filter((c) => c.id !== commentId)
-            });
-        } catch (err: any) {
-            console.error(err);
-            alert(err.message);
-        }
+        });
     };
 
     if (loading) {
@@ -452,13 +471,22 @@ date: ${new Date(post.created_at).toISOString()}
                         <Bookmark size={18} fill={isBookmarked ? "currentColor" : "none"} />
                     </button>
                     {user?.id === post.user_id && (
-                        <button
-                            onClick={handleDeletePost}
-                            className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 transition-colors"
-                            title="Eliminar publicación"
-                        >
-                            <Trash2 size={18} />
-                        </button>
+                        <div className="flex items-center gap-1 border-l pl-2 ml-2 border-zinc-200 dark:border-zinc-800">
+                            <Link
+                                href={`/edit/${post.id}`}
+                                className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 transition-colors"
+                                title="Editar publicación"
+                            >
+                                <Edit3 size={18} />
+                            </Link>
+                            <button
+                                onClick={handleDeletePost}
+                                className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 transition-colors"
+                                title="Eliminar publicación"
+                            >
+                                <Trash2 size={18} />
+                            </button>
+                        </div>
                     )}
                 </div>
             </div>
@@ -530,7 +558,7 @@ date: ${new Date(post.created_at).toISOString()}
                                         </Link>
                                         {user && user.id !== post.user_id && (
                                             <button
-                                                onClick={handleFollow}
+                                                onClick={toggleFollow}
                                                 disabled={followLoading}
                                                 className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border transition-colors flex items-center gap-1 ${isFollowing ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300' : 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50'}`}
                                             >
@@ -593,6 +621,7 @@ date: ${new Date(post.created_at).toISOString()}
                                             onDelete={handleDeleteComment}
                                             replyingTo={replyingTo}
                                             setReplyingTo={setReplyingTo}
+                                            onAlert={(msg) => setAlertState({ message: msg })}
                                         />
                                     ))
                                 ) : (
@@ -646,6 +675,20 @@ date: ${new Date(post.created_at).toISOString()}
                     </aside>
                 )}
             </div>
+
+            <Modal isOpen={!!alertState} onClose={() => setAlertState(null)} title="Aviso" actions={
+                alertState?.onConfirm && (
+                    <div className="flex w-full items-center justify-end gap-2 text-xs font-bold uppercase tracking-widest mt-2">
+                        <button onClick={() => setAlertState(null)} className="px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors">Cancelar</button>
+                        <button onClick={() => {
+                            if (alertState.onConfirm) alertState.onConfirm();
+                            setAlertState(null);
+                        }} className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors shadow-lg">Confirmar</button>
+                    </div>
+                )
+            }>
+                {alertState?.message}
+            </Modal>
         </div>
     );
 }

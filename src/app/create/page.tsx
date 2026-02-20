@@ -8,6 +8,7 @@ import MarkdownRenderer from "@/app/components/MarkdownRenderer";
 import MentionTextarea from "@/app/components/MentionTextarea";
 import { Eye, Edit3, Plus } from "lucide-react";
 import { authService } from "@/lib/auth";
+import Modal from "@/app/components/Modal";
 
 export default function CreatePostPage() {
     const router = useRouter();
@@ -23,6 +24,10 @@ export default function CreatePostPage() {
     const [newCategoryName, setNewCategoryName] = useState("");
     const [parentCategoryId, setParentCategoryId] = useState<number | "none">("none");
 
+    const DRAFT_KEY = "opa_post_draft";
+
+    const [alertState, setAlertState] = useState<{ message: string; onConfirm?: () => void } | null>(null);
+
     // Preview State
     const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
 
@@ -33,20 +38,45 @@ export default function CreatePostPage() {
             setCategories(data);
         }
         fetchCategories();
+
+        // Load draft if exists
+        const savedDraft = localStorage.getItem(DRAFT_KEY);
+        if (savedDraft) {
+            try {
+                const parsed = JSON.parse(savedDraft);
+                if (parsed.title) setTitle(parsed.title);
+                if (parsed.content) setContent(parsed.content);
+                if (parsed.selectedCategories) setSelectedCategories(parsed.selectedCategories);
+            } catch (err) {
+                console.error("Error parsing draft", err);
+            }
+        }
     }, []);
+
+    const saveDraft = () => {
+        const draft = {
+            title,
+            content,
+            selectedCategories
+        };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        setAlertState({ message: "Borrador guardado localmente en tu navegador." });
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         const user = await authService.getUser();
 
         if (!user) {
-            alert("Debes iniciar sesión para publicar.");
-            router.push("/login");
+            setAlertState({
+                message: "Debes iniciar sesión para publicar.",
+                onConfirm: () => router.push("/login")
+            });
             return;
         }
 
         if (!title.trim() || !content.trim() || selectedCategories.length === 0) {
-            alert("Por favor completa todos los campos obligatorios.");
+            setAlertState({ message: "Por favor completa todos los campos obligatorios." });
             return;
         }
 
@@ -70,12 +100,13 @@ export default function CreatePostPage() {
             if (!res.ok) throw new Error("Error al publicar");
 
             setIsSuccess(true);
+            localStorage.removeItem(DRAFT_KEY); // Clear draft on success
             setTimeout(() => {
                 router.push("/");
             }, 2000);
         } catch (error) {
             console.error(error);
-            alert("Hubo un error al crear la publicación.");
+            setAlertState({ message: "Hubo un error al crear la publicación." });
         } finally {
             setIsSubmitting(false);
         }
@@ -114,7 +145,7 @@ export default function CreatePostPage() {
             setIsAddingCategory(false);
         } catch (error) {
             console.error(error);
-            alert("No se pudo crear la categoría.");
+            setAlertState({ message: "No se pudo crear la categoría." });
         }
     };
 
@@ -315,6 +346,7 @@ export default function CreatePostPage() {
                 <div className="flex items-center justify-end gap-4 pb-20">
                     <button
                         type="button"
+                        onClick={saveDraft}
                         className="px-6 py-2 text-sm font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
                     >
                         Guardar Borrador
@@ -333,6 +365,13 @@ export default function CreatePostPage() {
                     </button>
                 </div>
             </form>
+
+            <Modal isOpen={!!alertState} onClose={() => {
+                if (alertState?.onConfirm) alertState.onConfirm();
+                setAlertState(null);
+            }} title="Aviso">
+                {alertState?.message}
+            </Modal>
         </div>
     );
 }
