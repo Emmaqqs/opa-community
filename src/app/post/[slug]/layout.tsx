@@ -23,7 +23,7 @@ export async function generateMetadata(
         `)
         .eq('slug', slug)
         .eq('is_deleted', false)
-        .single();
+        .maybeSingle();
 
     if (!post) {
         return {

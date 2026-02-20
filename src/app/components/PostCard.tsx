@@ -8,6 +8,7 @@ import { calculateReadingTime } from "@/lib/utils/reading-time";
 import { useState, useEffect } from "react";
 import { authService, User } from "@/lib/auth";
 import Modal from "@/app/components/Modal";
+import TikTokEmbed from "./TikTokEmbed";
 
 interface PostCardProps {
     post: Post;
@@ -169,13 +170,9 @@ export default function PostCard({ post }: PostCardProps) {
                                     );
                                 }
                                 if (tiktokMatch) {
-                                    return (
-                                        <div className="w-full flex justify-center mt-1 mb-2" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                                            <div className="w-full max-w-[300px] bg-black rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800">
-                                                <iframe src={`https://www.tiktok.com/embed/v2/${tiktokMatch[1]}`} style={{ width: '100%', height: '520px' }} frameBorder="0" allow="fullscreen" className="w-full"></iframe>
-                                            </div>
-                                        </div>
-                                    );
+                                    // Parse full url for component
+                                    const matchedUrl = tiktokMatch[0];
+                                    return <TikTokEmbed url={matchedUrl} />;
                                 }
                                 if (nativeMatch) {
                                     return (

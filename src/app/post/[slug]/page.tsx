@@ -173,7 +173,7 @@ export default function PostPage() {
                     .select('*')
                     .eq('follower_id', user.id)
                     .eq('following_id', post.user_id)
-                    .single();
+                    .maybeSingle();
                 if (data) setIsFollowing(true);
             } catch (e) { }
         }
