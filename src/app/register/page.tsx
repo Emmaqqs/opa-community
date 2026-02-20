@@ -21,6 +21,7 @@ export default function RegisterPage() {
 
         try {
             await authService.register(username, email, password);
+            window.dispatchEvent(new Event("auth-change"));
             router.push("/");
             router.refresh();
         } catch (err: any) {

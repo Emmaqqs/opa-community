@@ -1,50 +1,113 @@
+"use client";
+
 import Link from "next/link";
 import { Post } from "@/lib/types";
+import { Clock, MessageSquare, ChevronUp, ChevronDown } from "lucide-react";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
+import { useState, useEffect } from "react";
+import { authService, User } from "@/lib/auth";
 
 interface PostCardProps {
     post: Post;
 }
 
 export default function PostCard({ post }: PostCardProps) {
-    const { id, title, content, created_at, profiles, categories } = post;
-    const author = profiles?.username || "Anónimo";
-    const date = new Date(created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-    const readingTime = calculateReadingTime(content);
-    const preview = content.length > 150 ? content.substring(0, 150) + "..." : content;
+    const readingTime = calculateReadingTime(post.content);
+    const [score, setScore] = useState(post.score || 0);
+    const [userVote, setUserVote] = useState(post.user_vote || 0);
+    const [user, setUser] = useState<User | null>(null);
+
+    useEffect(() => {
+        authService.getUser().then(setUser);
+    }, []);
+
+    const handleVote = async (e: React.MouseEvent, value: number) => {
+        e.preventDefault();
+        if (!user) return alert("Inicia sesión para votar");
+
+        const newValue = userVote === value ? 0 : value;
+        const scoreDiff = newValue - userVote;
+
+        // Optimistic update
+        setScore(prev => prev + scoreDiff);
+        setUserVote(newValue);
+
+        try {
+            await fetch(`/api/posts/${post.id}/vote`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ value: newValue, userId: user.id })
+            });
+        } catch (err) {
+            // Revert on error
+            setScore(prev => prev - scoreDiff);
+            setUserVote(userVote);
+        }
+    };
 
     return (
-        <div className="group border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-all duration-200 cursor-pointer">
-            <Link href={`/posts/${id}`}>
-                <div className="flex flex-col gap-3">
-                    <div className="flex items-center gap-2 text-xs text-zinc-500 font-medium uppercase tracking-wider">
-                        <span>{author}</span>
-                        <span>•</span>
-                        <span>{date}</span>
-                        <span>•</span>
-                        <span>{readingTime} min lectura</span>
+        <Link
+            href={`/posts/${post.id}`}
+            className="group flex flex-col h-full bg-white dark:bg-zinc-950 rounded-3xl border border-zinc-200 dark:border-zinc-800 transition-all hover:border-zinc-400 dark:hover:border-zinc-600 hover:shadow-2xl hover:shadow-zinc-500/5 active:scale-[0.99]"
+        >
+            <div className="flex flex-1 p-6 gap-6">
+                {/* Voting Column */}
+                <div className="flex flex-col items-center gap-1">
+                    <button
+                        onClick={(e) => handleVote(e, 1)}
+                        className={`p-1.5 rounded-lg transition-colors ${userVote === 1 ? 'bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-400'}`}
+                    >
+                        <ChevronUp size={24} />
+                    </button>
+                    <span className={`text-sm font-black tracking-tight ${userVote === 1 ? 'text-orange-600' : userVote === -1 ? 'text-blue-600' : 'text-zinc-600 dark:text-zinc-400'}`}>
+                        {score}
+                    </span>
+                    <button
+                        onClick={(e) => handleVote(e, -1)}
+                        className={`p-1.5 rounded-lg transition-colors ${userVote === -1 ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-400'}`}
+                    >
+                        <ChevronDown size={24} />
+                    </button>
+                </div>
+
+                <div className="flex flex-col flex-1 gap-4">
+                    <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap gap-2">
+                            {post.categories?.map((cat) => (
+                                <span key={cat.id} className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
+                                    {cat.name}
+                                </span>
+                            ))}
+                        </div>
+                        <h2 className="text-xl font-black tracking-tight leading-tight group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors">
+                            {post.title}
+                        </h2>
                     </div>
 
-                    <h2 className="text-xl font-bold group-hover:text-zinc-600 dark:group-hover:text-zinc-400 transition-colors line-clamp-2">
-                        {title}
-                    </h2>
-
-                    <p className="text-zinc-600 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed">
-                        {preview}
+                    <p className="text-zinc-500 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed">
+                        {post.content}
                     </p>
 
-                    <div className="flex flex-wrap gap-2 mt-2">
-                        {categories?.map((cat) => (
-                            <span
-                                key={cat.id}
-                                className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs font-medium border border-zinc-200 dark:border-zinc-700"
-                            >
-                                {cat.name}
-                            </span>
-                        ))}
-                    </div>
+                    <footer className="mt-auto pt-4 flex items-center justify-between text-xs text-zinc-400">
+                        <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1.5">
+                                <div className="h-5 w-5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center font-bold text-[8px]">
+                                    {post.profiles?.username?.[0]?.toUpperCase()}
+                                </div>
+                                <span className="font-bold text-zinc-600 dark:text-zinc-300">{post.profiles?.username}</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                                <Clock size={12} />
+                                <span>{readingTime} min</span>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <MessageSquare size={12} />
+                            <span>Comentar</span>
+                        </div>
+                    </footer>
                 </div>
-            </Link>
-        </div>
+            </div>
+        </Link>
     );
 }

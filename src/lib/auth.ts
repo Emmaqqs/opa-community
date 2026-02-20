@@ -1,65 +1,72 @@
+import { supabase } from "./supabase/client";
+
 export interface User {
     id: string;
     email: string;
     username: string;
 }
 
-export type AuthState = {
-    user: User | null;
-    loading: boolean;
-};
-
-// Mock Auth Service for MVP
 export const authService = {
-    getUser: (): User | null => {
-        if (typeof window === "undefined") return null;
-        const userStr = localStorage.getItem("auth_user");
-        return userStr ? JSON.parse(userStr) : null;
-    },
+    getUser: async (): Promise<User | null> => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.user) return null;
 
-    login: async (email: string, password: string): Promise<User> => {
-        // Simulate API delay
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        // Fetch profile data for the username
+        const { data: profile } = await supabase
+            .from('profiles')
+            .select('username')
+            .eq('id', session.user.id)
+            .single();
 
-        if (email === "demo@example.com" && password === "demo-password") {
-            const user: User = {
-                id: "user-1",
-                email: "demo@example.com",
-                username: "jesre",
-            };
-            localStorage.setItem("auth_user", JSON.stringify(user));
-            window.dispatchEvent(new Event("auth-change"));
-            return user;
-        }
-        throw new Error("Credenciales inválidas");
-    },
-
-    register: async (username: string, email: string, password: string): Promise<User> => {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        const user: User = {
-            id: `user-${Math.random().toString(36).substr(2, 9)}`,
-            email,
-            username,
+        return {
+            id: session.user.id,
+            email: session.user.email || '',
+            username: profile?.username || 'Anónimo',
         };
-        localStorage.setItem("auth_user", JSON.stringify(user));
-        window.dispatchEvent(new Event("auth-change"));
-        return user;
     },
 
-    logout: () => {
-        localStorage.removeItem("auth_user");
-        window.dispatchEvent(new Event("auth-change"));
+    login: async (email: string, password: string): Promise<any> => {
+        const { data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+        });
+
+        if (error) throw error;
+        return data.user;
     },
 
-    updateProfile: async (updates: Partial<User>): Promise<User> => {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        const currentUser = authService.getUser();
-        if (!currentUser) throw new Error("No hay una sesión activa");
+    register: async (username: string, email: string, password: string): Promise<any> => {
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    username,
+                },
+            },
+        });
 
-        const updatedUser = { ...currentUser, ...updates };
-        localStorage.setItem("auth_user", JSON.stringify(updatedUser));
-        window.dispatchEvent(new Event("auth-change"));
-        return updatedUser;
+        if (error) throw error;
+        return data.user;
+    },
+
+    logout: async () => {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+    },
+
+    updateProfile: async (updates: Partial<User>): Promise<any> => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("No hay una sesión activa");
+
+        const { data, error } = await supabase
+            .from('profiles')
+            .update(updates)
+            .eq('id', user.id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
     }
 };

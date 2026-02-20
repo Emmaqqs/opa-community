@@ -1,28 +1,36 @@
 import { NextResponse } from "next/server";
-import { MOCK_CATEGORIES } from "@/lib/mock-db";
+import { supabase } from "@/lib/supabase/client";
 
 export async function GET() {
-    // Simulate delay
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const { data, error } = await supabase
+        .from('categories')
+        .select('*')
+        .order('name');
 
-    return NextResponse.json(MOCK_CATEGORIES);
+    if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json(data);
 }
 
 export async function POST(request: Request) {
     const body = await request.json();
-    const { name } = body;
+    const { name, parent_id } = body;
 
     if (!name) {
         return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
 
-    const newCategory = {
-        id: Math.floor(Math.random() * 1000) + 10,
-        name,
-        parent_id: null,
-        created_at: new Date().toISOString()
-    };
+    const { data, error } = await supabase
+        .from('categories')
+        .insert([{ name, parent_id }])
+        .select()
+        .single();
 
-    // In a real app, we would push to the DB. Here we just return it.
-    return NextResponse.json(newCategory, { status: 201 });
+    if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json(data, { status: 201 });
 }

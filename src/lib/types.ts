@@ -23,6 +23,9 @@ export interface Post {
     // Join data
     profiles?: Profile;
     categories?: Category[];
+    votes?: Vote[];
+    score?: number;
+    user_vote?: number; // 1, -1, or 0
 }
 
 export interface Comment {
@@ -40,4 +43,10 @@ export interface Comment {
 export interface PostCategory {
     post_id: string;
     category_id: number;
+}
+
+export interface Vote {
+    user_id: string;
+    post_id: string;
+    value: number; // 1 or -1
 }
