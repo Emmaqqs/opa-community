@@ -29,24 +29,31 @@ export async function POST(
             console.error("Error deleting vote:", error);
             return NextResponse.json({ error: error.message }, { status: 500 });
         }
-        return NextResponse.json({ success: true });
+    } else {
+        // Upsert vote
+        const { error } = await supabaseServer
+            .from('votes')
+            .upsert({
+                post_id: postId,
+                user_id: userId,
+                value: value
+            });
+
+        if (error) {
+            console.error("Error upserting vote:", error);
+            return NextResponse.json({ error: error.message }, { status: 500 });
+        }
     }
 
-    // Upsert vote
-    const { data, error } = await supabaseServer
-        .from('votes')
-        .upsert({
-            post_id: postId,
-            user_id: userId,
-            value: value
-        })
-        .select()
+    // Always fetch and return the CURRENT real score from the posts table (cached by triggers)
+    const { data: post, error: fetchError } = await supabase
+        .from('posts')
+        .select('vote_score')
+        .eq('id', postId)
         .single();
 
-    if (error) {
-        console.error("Error upserting vote:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json(data);
+    return NextResponse.json({
+        success: true,
+        vote_score: post?.vote_score || 0
+    });
 }

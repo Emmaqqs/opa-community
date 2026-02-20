@@ -106,7 +106,7 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, replyingT
 
 export default function PostPage() {
     const params = useParams();
-    const id = params.id as string;
+    const slug = params.slug as string;
 
     const [post, setPost] = useState<(Post & { comments: Comment[] }) | null>(null);
     const [relatedPosts, setRelatedPosts] = useState<Post[]>([]);
@@ -149,7 +149,7 @@ export default function PostPage() {
         async function fetchData() {
             try {
                 const [postRes, allPostsRes] = await Promise.all([
-                    fetch(`/api/posts/${id}`),
+                    fetch(`/api/posts/${slug}`),
                     fetch("/api/posts")
                 ]);
 
@@ -164,13 +164,13 @@ export default function PostPage() {
                 // Find related posts (same category, excluding current)
                 const currentCatIds = postData.categories?.map((c: any) => c.id) || [];
                 const related = allPostsData
-                    .filter((p: Post) => p.id !== id && p.categories?.some(c => currentCatIds.includes(c.id)))
+                    .filter((p: Post) => p.id !== postData.id && p.categories?.some(c => currentCatIds.includes(c.id)))
                     .slice(0, 2);
                 setRelatedPosts(related);
 
                 // Check bookmark status
                 const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
-                setIsBookmarked(bookmarks.includes(id));
+                setIsBookmarked(bookmarks.includes(postData.id));
             } catch (err) {
                 console.error(err);
                 setError(true);
@@ -178,8 +178,8 @@ export default function PostPage() {
                 setLoading(false);
             }
         }
-        if (id) fetchData();
-    }, [id]);
+        if (slug) fetchData();
+    }, [slug]);
 
     const handleVote = async (value: number) => {
         if (!user) return alert("Inicia sesión para votar");
@@ -205,6 +205,11 @@ export default function PostPage() {
             if (!res.ok) {
                 const data = await res.json();
                 throw new Error(data.error || "Error al votar");
+            }
+
+            const data = await res.json();
+            if (data.success) {
+                setScore(data.vote_score);
             }
         } catch (err: any) {
             console.error(err);
@@ -268,9 +273,9 @@ export default function PostPage() {
         const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
         let newBookmarks;
         if (isBookmarked) {
-            newBookmarks = bookmarks.filter((b: string) => b !== id);
+            newBookmarks = bookmarks.filter((b: string) => b !== post?.id);
         } else {
-            newBookmarks = [...bookmarks, id];
+            newBookmarks = [...bookmarks, post?.id];
         }
         localStorage.setItem("bookmarks", JSON.stringify(newBookmarks));
         setIsBookmarked(!isBookmarked);
@@ -305,7 +310,7 @@ export default function PostPage() {
             <div className={`flex items-center justify-between ${isZenMode ? "hidden" : ""}`}>
                 <Breadcrumbs items={[
                     { label: post.categories?.[0]?.name || "Posts", href: `/?category=${post.categories?.[0]?.name.toLowerCase()}` },
-                    { label: post.title, href: `/posts/${post.id}` }
+                    { label: post.title, href: `/post/${post.slug}` }
                 ]} />
                 <div className="flex items-center gap-2">
                     <button
@@ -375,8 +380,12 @@ export default function PostPage() {
                         {/* Mobile Voting & Meta */}
                         <div className="flex items-center justify-between sm:justify-start sm:gap-8 gap-4 px-1">
                             <div className="flex items-center gap-3 text-sm">
-                                <div className="h-10 w-10 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-sm font-black">
-                                    {post.profiles?.username?.[0]?.toUpperCase()}
+                                <div className="h-10 w-10 rounded-full overflow-hidden bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-sm font-black">
+                                    {post.profiles?.avatar_url ? (
+                                        <img src={post.profiles.avatar_url} alt={post.profiles.username} className="h-full w-full object-cover" />
+                                    ) : (
+                                        post.profiles?.username?.[0]?.toUpperCase() || "U"
+                                    )}
                                 </div>
                                 <div className="flex flex-col">
                                     <span className="font-bold text-zinc-900 dark:text-zinc-100 leading-tight">{post.profiles?.username}</span>

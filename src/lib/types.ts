@@ -5,19 +5,14 @@ export interface Profile {
     created_at: string;
 }
 
-export interface Category {
-    id: number;
-    name: string;
-    parent_id: number | null;
-    created_at: string;
-}
-
 export interface Post {
     id: string;
     user_id: string;
     title: string;
+    slug: string;
     content: string;
     is_deleted: boolean;
+    vote_score: number;
     created_at: string;
     updated_at: string;
     // Join data
@@ -25,7 +20,14 @@ export interface Post {
     categories?: Category[];
     votes?: Vote[];
     score?: number;
-    user_vote?: number; // 1, -1, or 0
+}
+
+export interface Category {
+    id: number;
+    name: string;
+    description: string;
+    parent_id: number | null;
+    created_at: string;
 }
 
 export interface Comment {
@@ -40,13 +42,22 @@ export interface Comment {
     profiles?: Profile;
 }
 
-export interface PostCategory {
-    post_id: string;
-    category_id: number;
-}
-
 export interface Vote {
     user_id: string;
     post_id: string;
     value: number; // 1 or -1
+    created_at: string;
+}
+
+export interface Notification {
+    id: string;
+    user_id: string;
+    actor_id: string;
+    type: 'comment' | 'upvote';
+    post_id: string;
+    comment_id?: string;
+    is_read: boolean;
+    created_at: string;
+    actor?: Profile;
+    post?: Post;
 }
