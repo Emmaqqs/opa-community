@@ -7,6 +7,11 @@ export interface User {
 }
 
 export const authService = {
+    getToken: async (): Promise<string | null> => {
+        const { data: { session } } = await supabase.auth.getSession();
+        return session?.access_token || null;
+    },
+
     getUser: async (): Promise<User | null> => {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.user) return null;

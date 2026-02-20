@@ -51,9 +51,13 @@ export default function CreatePostPage() {
 
         setIsSubmitting(true);
         try {
+            const token = await authService.getToken();
             const res = await fetch("/api/posts", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
                 body: JSON.stringify({
                     title,
                     content,
@@ -86,9 +90,13 @@ export default function CreatePostPage() {
         if (!newCategoryName.trim()) return;
 
         try {
+            const token = await authService.getToken();
             const res = await fetch("/api/categories", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
                 body: JSON.stringify({
                     name: newCategoryName.trim(),
                     parent_id: parentCategoryId === "none" ? null : parentCategoryId

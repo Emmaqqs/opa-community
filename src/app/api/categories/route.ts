@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase/client";
+import { supabase, createServerClient } from "@/lib/supabase/client";
 
 export async function GET() {
     const { data, error } = await supabase
@@ -15,6 +15,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+    const authHeader = request.headers.get("Authorization");
+    const token = authHeader?.split("Bearer ")[1];
+    const supabaseServer = createServerClient(token);
+
     const body = await request.json();
     const { name, parent_id } = body;
 
@@ -22,13 +26,14 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await supabaseServer
         .from('categories')
         .insert([{ name, parent_id }])
         .select()
         .single();
 
     if (error) {
+        console.error("Error creating category:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
