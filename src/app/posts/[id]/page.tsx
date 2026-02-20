@@ -44,8 +44,12 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, replyingT
         <div className={`flex flex-col ${level > 0 ? "ml-4 sm:ml-10 border-l-2 border-zinc-200 dark:border-zinc-800/60 pl-4 sm:pl-8 pb-2" : "gap-4"}`}>
             <div className="flex flex-col gap-3 p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800/50 relative">
                 <div className="flex items-center gap-2 text-sm">
-                    <div className="h-6 w-6 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold">
-                        {comment.profiles?.username?.[0]?.toUpperCase() || "U"}
+                    <div className="h-6 w-6 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold">
+                        {comment.profiles?.avatar_url ? (
+                            <img src={comment.profiles.avatar_url} alt={comment.profiles.username} className="h-full w-full object-cover" />
+                        ) : (
+                            comment.profiles?.username?.[0]?.toUpperCase() || "U"
+                        )}
                     </div>
                     <span className="font-bold">{comment.profiles?.username}</span>
                     <span className="text-zinc-400 text-xs">{new Date(comment.created_at).toLocaleDateString()}</span>

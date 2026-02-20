@@ -118,9 +118,13 @@ export default function PostCard({ post }: PostCardProps) {
 
                     <footer className="mt-auto pt-4 flex items-center justify-between text-xs text-zinc-400">
                         <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-1.5">
-                                <div className="h-5 w-5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center font-bold text-[8px]">
-                                    {post.profiles?.username?.[0]?.toUpperCase()}
+                            <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold border border-zinc-200 dark:border-zinc-700">
+                                    {post.profiles?.avatar_url ? (
+                                        <img src={post.profiles.avatar_url} alt={post.profiles.username} className="h-full w-full object-cover" />
+                                    ) : (
+                                        post.profiles?.username?.[0]?.toUpperCase() || "U"
+                                    )}
                                 </div>
                                 <span className="font-bold text-zinc-600 dark:text-zinc-300">{post.profiles?.username}</span>
                             </div>
