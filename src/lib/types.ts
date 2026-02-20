@@ -25,7 +25,6 @@ export interface Post {
 export interface Category {
     id: number;
     name: string;
-    description: string;
     parent_id: number | null;
     created_at: string;
 }
