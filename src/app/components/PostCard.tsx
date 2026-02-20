@@ -40,6 +40,7 @@ export default function PostCard({ post }: PostCardProps) {
 
     const handleVote = async (e: React.MouseEvent, value: number) => {
         e.preventDefault();
+        e.stopPropagation();
         if (!user) return alert("Inicia sesión para votar");
 
         const newValue = userVote === value ? 0 : value;
@@ -64,6 +65,11 @@ export default function PostCard({ post }: PostCardProps) {
                 const data = await res.json();
                 throw new Error(data.error || "Error al votar");
             }
+
+            const data = await res.json();
+            if (data.success) {
+                setScore(data.vote_score);
+            }
         } catch (err: any) {
             console.error(err);
             alert(err.message);
@@ -75,7 +81,7 @@ export default function PostCard({ post }: PostCardProps) {
 
     return (
         <Link
-            href={`/posts/${post.id}`}
+            href={`/post/${post.slug || post.id}`}
             className="group flex flex-col h-full bg-white dark:bg-zinc-950 rounded-3xl border border-zinc-200 dark:border-zinc-800 transition-all hover:border-zinc-400 dark:hover:border-zinc-600 hover:shadow-2xl hover:shadow-zinc-500/5 active:scale-[0.99]"
         >
             <div className="flex flex-1 p-6 gap-6">

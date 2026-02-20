@@ -14,27 +14,55 @@ function HomeContent() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
+  // Debounce search
   useEffect(() => {
-    async function fetchData() {
-      try {
-        const [postsRes, catsRes] = await Promise.all([
-          fetch("/api/posts"),
-          fetch("/api/categories")
-        ]);
-        const postsData = await postsRes.json();
-        const catsData = await catsRes.json();
-        setPosts(postsData);
-        setCategories(catsData);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-        // Set initial category from URL if present
+  useEffect(() => {
+    async function fetchCategories() {
+      try {
+        const res = await fetch("/api/categories");
+        const catsData = await res.json();
+        setCategories(catsData);
         if (categoryParam) {
           const cat = catsData.find((c: Category) => c.name.toLowerCase() === categoryParam.toLowerCase());
           if (cat) setSelectedCategory(cat.name);
         }
+      } catch (err) {
+        console.error("Error fetching categories:", err);
+      }
+    }
+    fetchCategories();
+  }, [categoryParam]);
+
+  useEffect(() => {
+    async function fetchData() {
+      setLoading(true);
+      setPage(0);
+      try {
+        const params = new URLSearchParams({
+          page: "0",
+          limit: "10"
+        });
+        if (debouncedSearch) params.append("search", debouncedSearch);
+        if (selectedCategory !== "Todos") params.append("category", selectedCategory);
+
+        const res = await fetch(`/api/posts?${params.toString()}`);
+        const data = await res.json();
+        setPosts(data);
+        setHasMore(data.length === 10);
       } catch (error) {
         console.error("Error fetching data:", error);
       } finally {
@@ -42,7 +70,36 @@ function HomeContent() {
       }
     }
     fetchData();
-  }, [categoryParam]);
+  }, [debouncedSearch, selectedCategory]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    const nextPage = page + 1;
+    try {
+      const params = new URLSearchParams({
+        page: nextPage.toString(),
+        limit: "10"
+      });
+      if (debouncedSearch) params.append("search", debouncedSearch);
+      if (selectedCategory !== "Todos") params.append("category", selectedCategory);
+
+      const res = await fetch(`/api/posts?${params.toString()}`);
+      const data = await res.json();
+
+      if (data.length > 0) {
+        setPosts(prev => [...prev, ...data]);
+        setPage(nextPage);
+        setHasMore(data.length === 10);
+      } else {
+        setHasMore(false);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleCategoryChange = (catName: string) => {
     setSelectedCategory(catName);
@@ -53,13 +110,7 @@ function HomeContent() {
     }
   };
 
-  const filteredPosts = posts.filter((post) => {
-    const matchesSearch = post.title.toLowerCase().includes(search.toLowerCase()) ||
-      post.content.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory = selectedCategory === "Todos" ||
-      post.categories?.some(c => c.name === selectedCategory);
-    return matchesSearch && matchesCategory;
-  });
+  const filteredPosts = posts; // Server side filtered now
 
   return (
     <div className="flex flex-col gap-10 animate-in fade-in duration-700">
@@ -156,6 +207,19 @@ function HomeContent() {
           </div>
         )}
       </section>
+
+      {/* Pagination */}
+      {hasMore && posts.length > 0 && (
+        <div className="flex justify-center pb-20">
+          <button
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            className="px-8 py-3 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-50"
+          >
+            {loadingMore ? "Cargando..." : "Cargar más publicaciones"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

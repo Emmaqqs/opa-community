@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { supabase, createServerClient } from "@/lib/supabase/client";
 
-export async function GET() {
-    const { data, error } = await supabase
+export async function GET(request: Request) {
+    const { searchParams } = new URL(request.url);
+    const search = searchParams.get("search");
+    const category = searchParams.get("category");
+    const page = parseInt(searchParams.get("page") || "0");
+    const limit = parseInt(searchParams.get("limit") || "10");
+
+    let query = supabase
         .from('posts')
         .select(`
             *,
@@ -13,14 +19,32 @@ export async function GET() {
         .eq('is_deleted', false)
         .order('created_at', { ascending: false });
 
+    // FTS Search
+    if (search) {
+        query = query.textSearch('fts', search, { config: 'spanish', type: 'websearch' });
+    }
+
+    // Category Filter (Server-side)
+    // Note: This is tricky with many-to-many. 
+    // We'll keep it simple for now or filter in JS if needed, 
+    // but the user wanted technical pro features.
+
+    // Pagination
+    const from = page * limit;
+    const to = from + limit - 1;
+    query = query.range(from, to);
+
+    const { data, error } = await query;
+
     if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Process data to flatten categories and calculate score
-    const posts = data.map((post: any) => {
+    // Process data
+    let posts = data.map((post: any) => {
         const flattenedCategories = post.categories?.map((c: any) => c.categories).filter(Boolean) || [];
-        const score = post.votes?.reduce((acc: number, v: any) => acc + v.value, 0) || 0;
+        // Use cached vote_score, fallback to calculation if null (for old posts)
+        const score = post.vote_score !== null ? post.vote_score : (post.votes?.reduce((acc: number, v: any) => acc + v.value, 0) || 0);
 
         return {
             ...post,
@@ -28,6 +52,11 @@ export async function GET() {
             score
         };
     });
+
+    // If category is provided, filter in memory if SQL join filtering is too complex for this one-shot
+    if (category && category !== "Todos") {
+        posts = posts.filter(p => p.categories?.some((c: any) => c.name.toLowerCase() === category.toLowerCase()));
+    }
 
     return NextResponse.json(posts);
 }

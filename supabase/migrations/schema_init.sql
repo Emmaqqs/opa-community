@@ -26,7 +26,9 @@ create table posts (
   id uuid default uuid_generate_v4() primary key,
   user_id uuid references profiles(id) on delete cascade not null,
   title text not null,
+  slug text unique,
   content text not null,
+  vote_score int default 0,
   is_deleted boolean default false,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
@@ -38,6 +40,11 @@ create table post_categories (
   category_id bigint references categories(id) on delete cascade not null,
   primary key (post_id, category_id)
 );
+
+-- Búsqueda avanzada (Spanish FTS)
+alter table posts add column fts tsvector 
+generated always as (to_tsvector('spanish', title || ' ' || content)) stored;
+create index posts_fts_idx on posts using gin (fts);
 
 -- Comments (with hierarchy)
 create table comments (
@@ -116,9 +123,16 @@ create policy "Users can delete own votes" on votes for delete using (auth.uid()
 -- Automatically create profile on signup
 create function public.handle_new_user()
 returns trigger as $$
+declare
+  new_username text;
 begin
+  new_username := coalesce(
+    new.raw_user_meta_data->>'username', 
+    'user_' || substr(md5(random()::text), 1, 8)
+  );
+  
   insert into public.profiles (id, username, avatar_url)
-  values (new.id, new.raw_user_meta_data->>'username', new.raw_user_meta_data->>'avatar_url');
+  values (new.id, new_username, new.raw_user_meta_data->>'avatar_url');
   return new;
 end;
 $$ language plpgsql security definer;
@@ -126,3 +140,130 @@ $$ language plpgsql security definer;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- Trigger para automatizar el "Updated At"
+create or replace function public.handle_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger on_posts_updated
+  before update on public.posts
+  for each row execute procedure public.handle_updated_at();
+
+create trigger on_comments_updated
+  before update on public.comments
+  for each row execute procedure public.handle_updated_at();
+
+-- Trigger para Lógica de Votos (score cache)
+create or replace function public.update_post_vote_score()
+returns trigger as $$
+begin
+  if (tg_op = 'INSERT') then
+    update public.posts 
+    set vote_score = vote_score + new.value
+    where id = new.post_id;
+  elsif (tg_op = 'UPDATE') then
+    update public.posts
+    set vote_score = vote_score - old.value + new.value
+    where id = new.post_id;
+  elsif (tg_op = 'DELETE') then
+    update public.posts
+    set vote_score = vote_score - old.value
+    where id = old.post_id;
+  end if;
+  return null;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_vote_changed
+  after insert or update or delete on public.votes
+  for each row execute procedure public.update_post_vote_score();
+
+-- --- SLUGS ---
+create or replace function public.slugify(title text)
+returns text as $$
+begin
+  return lower(regexp_replace(regexp_replace(title, '[^a-zA-Z0-9\s]', '', 'g'), '\s+', '-', 'g'));
+end;
+$$ language plpgsql;
+
+create or replace function public.handle_post_slug()
+returns trigger as $$
+begin
+  if (new.slug is null or new.slug = '') then
+    new.slug := public.slugify(new.title) || '-' || substr(md5(random()::text), 1, 6);
+  end if;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger on_post_slug_needed
+  before insert on public.posts
+  for each row execute procedure public.handle_post_slug();
+
+-- --- NOTIFICACIONES ---
+create table public.notifications (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null, -- Dueño del post/comentario
+  actor_id uuid references public.profiles(id) on delete cascade not null, -- Quien interactúa
+  type text not null, -- 'comment', 'upvote'
+  post_id uuid references public.posts(id) on delete cascade,
+  comment_id uuid references public.comments(id) on delete cascade,
+  is_read boolean default false,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+alter table public.notifications enable row level security;
+
+create policy "Users can view their own notifications"
+  on public.notifications for select
+  using (auth.uid() = user_id);
+
+create policy "Users can update their own notifications (mark as read)"
+  on public.notifications for update
+  using (auth.uid() = user_id);
+
+-- Trigger para notificar comentarios
+create or replace function public.handle_comment_notification()
+returns trigger as $$
+declare
+  post_owner_id uuid;
+begin
+  select user_id into post_owner_id from public.posts where id = new.post_id;
+  
+  -- No notificar si el autor del comentario es el mismo dueño del post
+  if (new.user_id != post_owner_id) then
+    insert into public.notifications (user_id, actor_id, type, post_id, comment_id)
+    values (post_owner_id, new.user_id, 'comment', new.post_id, new.id);
+  end if;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_comment_created
+  after insert on public.comments
+  for each row execute procedure public.handle_comment_notification();
+
+-- Trigger para notificar Upvotes
+create or replace function public.handle_vote_notification()
+returns trigger as $$
+declare
+  post_owner_id uuid;
+begin
+  select user_id into post_owner_id from public.posts where id = new.post_id;
+  
+  if (new.value > 0 and new.user_id != post_owner_id) then
+    insert into public.notifications (user_id, actor_id, type, post_id)
+    values (post_owner_id, new.user_id, 'upvote', new.post_id);
+  end if;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_vote_notification
+  after insert or update on public.votes
+  for each row execute procedure public.handle_vote_notification();
