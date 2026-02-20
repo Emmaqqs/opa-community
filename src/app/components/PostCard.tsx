@@ -132,7 +132,7 @@ export default function PostCard({ post }: PostCardProps) {
                             const content = post.content || '';
                             const ytMatch = content.match(/(?:https?:\/\/(?:www\.)?(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11}))/);
                             const vimeoMatch = content.match(/(?:https?:\/\/(?:www\.)?vimeo\.com\/(\d+))/);
-                            const tiktokMatch = content.match(/(?:https?:\/\/(?:www\.)?tiktok\.com\/.*\/video\/(\d+))/);
+                            const tiktokMatch = content.match(/(?:https?:\/\/(?:www\.|vt\.|vm\.)?tiktok\.com\/(?:.*\/video\/)?(\w+))/);
                             const nativeMatch = content.match(/(?:https?:\/\/\S+\.(?:mp4|webm|ogg)(?:[?#]\S*)?)/i);
 
                             const hasVideo = ytMatch || vimeoMatch || tiktokMatch || nativeMatch;
