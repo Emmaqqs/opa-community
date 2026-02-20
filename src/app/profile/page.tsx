@@ -1,0 +1,204 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Calendar, FileText, Settings, LogOut, Bookmark } from "lucide-react";
+import { authService, User } from "@/lib/auth";
+import { Post, Profile } from "@/lib/types";
+import PostCard from "@/app/components/PostCard";
+
+export default function ProfilePage() {
+    const [profile, setProfile] = useState<Profile | null>(null);
+    const [posts, setPosts] = useState<Post[]>([]);
+    const [bookmarkedPosts, setBookmarkedPosts] = useState<Post[]>([]);
+    const [activeTab, setActiveTab] = useState<'posts' | 'bookmarks'>('posts');
+    const [loading, setLoading] = useState(true);
+    const [isEditing, setIsEditing] = useState(false);
+    const [newUsername, setNewUsername] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    const handleSaveProfile = async () => {
+        setSaving(true);
+        try {
+            const updated = await authService.updateProfile({ username: newUsername });
+            setProfile({
+                ...profile!,
+                username: updated.username
+            });
+            setIsEditing(false);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    useEffect(() => {
+        async function fetchProfileData() {
+            try {
+                // In a real app, this would be the session user
+                const res = await fetch("/api/posts");
+                const allPosts = await res.json();
+
+                // Mock current user data
+                const currentUser: Profile = {
+                    id: "user-1",
+                    username: "jesre",
+                    avatar_url: null,
+                    created_at: "2024-01-15T10:00:00Z"
+                };
+
+                setProfile(currentUser);
+                setNewUsername(currentUser.username);
+                // Filter posts for this user
+                setPosts(allPosts.filter((p: Post) => p.user_id === currentUser.id));
+
+                // Filter bookmarked posts
+                const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
+                setBookmarkedPosts(allPosts.filter((p: Post) => bookmarks.includes(p.id)));
+            } catch (err) {
+                console.error(err);
+            } finally {
+                setLoading(false);
+            }
+        }
+        fetchProfileData();
+    }, []);
+
+    if (loading) {
+        return (
+            <div className="animate-pulse space-y-8">
+                <div className="h-32 w-full bg-zinc-100 dark:bg-zinc-900 rounded-3xl" />
+                <div className="h-64 w-full bg-zinc-100 dark:bg-zinc-900 rounded-3xl" />
+            </div>
+        );
+    }
+
+    if (!profile) return null;
+
+    const currentPosts = activeTab === 'posts' ? posts : bookmarkedPosts;
+
+    return (
+        <div className="flex flex-col gap-10 animate-in fade-in duration-500">
+            {/* Profile Header */}
+            <section className="relative overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30 p-8 sm:p-12">
+                <div className="relative z-10 flex flex-col sm:flex-row items-center gap-8">
+                    <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-4xl font-black border-4 border-white dark:border-zinc-800 shadow-xl">
+                        {profile.username?.[0]?.toUpperCase() || "U"}
+                    </div>
+
+                    <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
+                        <div>
+                            {isEditing ? (
+                                <input
+                                    type="text"
+                                    value={newUsername}
+                                    onChange={(e) => setNewUsername(e.target.value)}
+                                    className="text-3xl sm:text-4xl font-black tracking-tight bg-transparent border-b-2 border-zinc-300 dark:border-zinc-700 focus:outline-none focus:border-zinc-900 dark:focus:border-white transition-colors w-full max-w-[200px]"
+                                    autoFocus
+                                />
+                            ) : (
+                                <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{profile.username}</h1>
+                            )}
+                            <div className="flex items-center gap-2 text-zinc-500 mt-1">
+                                <Calendar size={14} />
+                                <span className="text-sm">Se unió el {new Date(profile.created_at).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-4">
+                            <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm">
+                                <FileText size={16} className="text-zinc-400" />
+                                <span className="text-sm font-bold">{posts.length} Posts</span>
+                            </div>
+                            <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm">
+                                <Bookmark size={16} className="text-zinc-400" />
+                                <span className="text-sm font-bold">{bookmarkedPosts.length} Favoritos</span>
+                            </div>
+                            {isEditing ? (
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={handleSaveProfile}
+                                        disabled={saving}
+                                        className="px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
+                                    >
+                                        {saving ? "Guardando..." : "Guardar"}
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setIsEditing(false);
+                                            setNewUsername(profile.username);
+                                        }}
+                                        className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-xl text-sm font-bold hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
+                                    onClick={() => setIsEditing(true)}
+                                    className="flex items-center gap-2 px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-bold hover:opacity-90 transition-opacity"
+                                >
+                                    <Settings size={16} />
+                                    Editar Perfil
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Background decorative elements */}
+                <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 h-64 w-64 bg-zinc-200/50 dark:bg-zinc-700/10 rounded-full blur-3xl -z-0" />
+            </section>
+
+            {/* Posts Section */}
+            <section className="flex flex-col gap-6">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
+                    <div className="flex items-center gap-6">
+                        <button
+                            onClick={() => setActiveTab('posts')}
+                            className={`text-xl font-black tracking-tight transition-colors ${activeTab === 'posts' ? "text-zinc-900 dark:text-white underline underline-offset-8 decoration-zinc-900 dark:decoration-white" : "text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-500"}`}
+                        >
+                            Mis Publicaciones
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('bookmarks')}
+                            className={`text-xl font-black tracking-tight transition-colors ${activeTab === 'bookmarks' ? "text-zinc-900 dark:text-white underline underline-offset-8 decoration-zinc-900 dark:decoration-white" : "text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-500"}`}
+                        >
+                            Favoritos
+                        </button>
+                    </div>
+                    <Link href="/create" className="text-sm font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors">
+                        + Crear nuevo
+                    </Link>
+                </div>
+
+                {currentPosts.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        {currentPosts.map((post) => (
+                            <PostCard key={post.id} post={post} />
+                        ))}
+                    </div>
+                ) : (
+                    <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl gap-4">
+                        <div className="h-12 w-12 rounded-full bg-zinc-50 dark:bg-zinc-900 flex items-center justify-center text-zinc-400">
+                            {activeTab === 'posts' ? <FileText size={24} /> : <Bookmark size={24} />}
+                        </div>
+                        <div className="text-center">
+                            <p className="font-bold">{activeTab === 'posts' ? "Aún no has publicado nada" : "No tienes nada guardado"}</p>
+                            <p className="text-sm text-zinc-500">{activeTab === 'posts' ? "Tus soluciones técnicas aparecerán aquí." : "Guarda posts importantes para verlos aquí."}</p>
+                        </div>
+                    </div>
+                )}
+            </section>
+
+            {/* Danger Zone */}
+            <section className="border-t border-zinc-200 dark:border-zinc-800 pt-10 mb-20">
+                <button className="flex items-center gap-2 text-red-500 hover:text-red-600 font-bold text-sm transition-colors">
+                    <LogOut size={16} />
+                    Cerrar Sesión
+                </button>
+            </section>
+        </div>
+    );
+}
