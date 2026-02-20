@@ -91,3 +91,62 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
 }
+
+export async function PUT(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    const authHeader = request.headers.get("Authorization");
+    const token = authHeader?.split("Bearer ")[1];
+    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const supabaseServer = createServerClient(token);
+    const { data: { user } } = await supabaseServer.auth.getUser();
+
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { id } = await params;
+    const body = await request.json();
+    const { title, content, category_ids } = body;
+
+    if (!title || !content || !category_ids) {
+        return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    // Check if the user is the owner
+    const { data: post, error: fetchError } = await supabaseServer
+        .from('posts')
+        .select('user_id')
+        .eq('id', id)
+        .single();
+
+    if (fetchError || !post) {
+        return NextResponse.json({ error: "Post not found" }, { status: 404 });
+    }
+
+    if (post.user_id !== user.id) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    // Update post content
+    const { error: updateError } = await supabaseServer
+        .from('posts')
+        .update({ title, content }) // trigger handles updated_at
+        .eq('id', id);
+
+    if (updateError) {
+        return NextResponse.json({ error: updateError.message }, { status: 500 });
+    }
+
+    // Update categories (delete existing and re-insert)
+    if (category_ids && category_ids.length > 0) {
+        await supabaseServer.from('post_categories').delete().eq('post_id', id);
+        const postCategories = category_ids.map((c_id: number) => ({
+            post_id: id,
+            category_id: c_id
+        }));
+        await supabaseServer.from('post_categories').insert(postCategories);
+    }
+
+    return NextResponse.json({ success: true });
+}

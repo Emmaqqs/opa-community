@@ -9,7 +9,7 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3 } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 import MentionTextarea from "@/app/components/MentionTextarea";
@@ -452,13 +452,22 @@ date: ${new Date(post.created_at).toISOString()}
                         <Bookmark size={18} fill={isBookmarked ? "currentColor" : "none"} />
                     </button>
                     {user?.id === post.user_id && (
-                        <button
-                            onClick={handleDeletePost}
-                            className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 transition-colors"
-                            title="Eliminar publicación"
-                        >
-                            <Trash2 size={18} />
-                        </button>
+                        <div className="flex items-center gap-1 border-l pl-2 ml-2 border-zinc-200 dark:border-zinc-800">
+                            <Link
+                                href={`/edit/${post.id}`}
+                                className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 transition-colors"
+                                title="Editar publicación"
+                            >
+                                <Edit3 size={18} />
+                            </Link>
+                            <button
+                                onClick={handleDeletePost}
+                                className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 transition-colors"
+                                title="Eliminar publicación"
+                            >
+                                <Trash2 size={18} />
+                            </button>
+                        </div>
                     )}
                 </div>
             </div>

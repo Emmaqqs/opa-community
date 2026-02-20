@@ -125,8 +125,77 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
                             {children}
                         </div>
                     ),
-                    // Custom link
+                    // Custom link and Auto-embeds
                     a: ({ href, children, ...props }) => {
+                        // Check if it's a bare link (text equals href)
+                        const isBareLink = String(children) === href;
+
+                        if (href && isBareLink) {
+                            // YouTube
+                            const ytMatch = href.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+                            if (ytMatch) {
+                                return (
+                                    <span className="block aspect-video w-full my-6 rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800 bg-black">
+                                        <iframe
+                                            width="100%"
+                                            height="100%"
+                                            src={`https://www.youtube.com/embed/${ytMatch[1]}`}
+                                            title="YouTube video player"
+                                            frameBorder="0"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                            allowFullScreen
+                                        ></iframe>
+                                    </span>
+                                );
+                            }
+
+                            // Vimeo
+                            const vimeoMatch = href.match(/(?:vimeo\.com\/)(\d+)/);
+                            if (vimeoMatch) {
+                                return (
+                                    <span className="block aspect-video w-full my-6 rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800 bg-black">
+                                        <iframe
+                                            src={`https://player.vimeo.com/video/${vimeoMatch[1]}`}
+                                            width="100%"
+                                            height="100%"
+                                            frameBorder="0"
+                                            allow="autoplay; fullscreen; picture-in-picture"
+                                            allowFullScreen
+                                        ></iframe>
+                                    </span>
+                                );
+                            }
+
+                            // TikTok
+                            const tiktokMatch = href.match(/tiktok\.com\/.*\/video\/(\d+)/);
+                            if (tiktokMatch) {
+                                return (
+                                    <span className="block w-full flex justify-center my-6">
+                                        <iframe
+                                            src={`https://www.tiktok.com/embed/v2/${tiktokMatch[1]}`}
+                                            style={{ width: '100%', maxWidth: '325px', height: '580px' }}
+                                            frameBorder="0"
+                                            allow="fullscreen"
+                                            className="rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800"
+                                        ></iframe>
+                                    </span>
+                                );
+                            }
+
+                            // Native Video (.mp4, .webm, .ogg)
+                            if (href.match(/\.(mp4|webm|ogg)(?:[?#].*)?$/i)) {
+                                return (
+                                    <span className="block w-full my-6 rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800 bg-black flex justify-center">
+                                        <video controls className="w-full max-h-[600px] object-contain">
+                                            <source src={href} />
+                                            Tu navegador no soporta el tag de video.
+                                        </video>
+                                    </span>
+                                );
+                            }
+                        }
+
+                        // Mentions
                         if (href?.startsWith('/profile/')) {
                             return (
                                 <a href={href} className="text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/30 px-1.5 py-0.5 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors no-underline">
@@ -140,6 +209,27 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
                             </a>
                         );
                     },
+                    // Custom tables
+                    table: ({ children }) => (
+                        <div className="overflow-x-auto my-8 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
+                            <table className="w-full text-left text-sm text-zinc-600 dark:text-zinc-400 m-0 border-collapse">
+                                {children}
+                            </table>
+                        </div>
+                    ),
+                    thead: ({ children }) => (
+                        <thead className="bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 uppercase text-xs font-black tracking-wider">
+                            {children}
+                        </thead>
+                    ),
+                    tbody: ({ children }) => (
+                        <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                            {children}
+                        </tbody>
+                    ),
+                    tr: ({ children }) => <tr className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors m-0 p-0 border-0">{children}</tr>,
+                    th: ({ children }) => <th className="px-6 py-4 m-0 font-black border-0">{children}</th>,
+                    td: ({ children }) => <td className="px-6 py-4 m-0 font-medium border-0">{children}</td>,
                 }}
             >
                 {sanitizedContent}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Post } from "@/lib/types";
-import { Clock, MessageSquare, ChevronUp, ChevronDown } from "lucide-react";
+import { Clock, MessageSquare, ChevronUp, ChevronDown, Play } from "lucide-react";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
 import { useState, useEffect } from "react";
 import { authService, User } from "@/lib/auth";
@@ -18,6 +18,7 @@ export default function PostCard({ post }: PostCardProps) {
     const [score, setScore] = useState(post.score || 0);
     const [userVote, setUserVote] = useState(0);
     const [user, setUser] = useState<User | null>(null);
+    const [showVideo, setShowVideo] = useState(false);
 
     useEffect(() => {
         const checkUser = async () => {
@@ -119,6 +120,70 @@ export default function PostCard({ post }: PostCardProps) {
                             {post.title}
                         </h2>
                     </div>
+
+                    {/* Auto-render videos in feed preview! */}
+                    {(() => {
+                        const content = post.content || '';
+                        const ytMatch = content.match(/(?:https?:\/\/(?:www\.)?(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11}))/);
+                        const vimeoMatch = content.match(/(?:https?:\/\/(?:www\.)?vimeo\.com\/(\d+))/);
+                        const tiktokMatch = content.match(/(?:https?:\/\/(?:www\.)?tiktok\.com\/.*\/video\/(\d+))/);
+                        const nativeMatch = content.match(/(?:https?:\/\/\S+\.(?:mp4|webm|ogg)(?:[?#]\S*)?)/i);
+
+                        const hasVideo = ytMatch || vimeoMatch || tiktokMatch || nativeMatch;
+
+                        if (hasVideo) {
+                            if (!showVideo) {
+                                return (
+                                    <div className="w-full flex justify-center mt-2 mb-3">
+                                        <button
+                                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowVideo(true); }}
+                                            className="flex items-center gap-2 px-5 py-2.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/80 rounded-full w-fit transition-colors text-zinc-900 dark:text-zinc-100 font-bold text-sm border border-zinc-200 dark:border-zinc-700 shadow-sm"
+                                        >
+                                            <div className="bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 p-1 rounded-full pl-1.5 pr-1 flex items-center justify-center">
+                                                <Play size={12} className="fill-current" />
+                                            </div>
+                                            <span>Video Incrustado</span>
+                                        </button>
+                                    </div>
+                                );
+                            }
+
+                            if (ytMatch) {
+                                return (
+                                    <div className="w-full aspect-video rounded-xl overflow-hidden bg-black mt-1 mb-2 shadow-sm border border-zinc-200 dark:border-zinc-800" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                                        <iframe src={`https://www.youtube.com/embed/${ytMatch[1]}`} className="w-full h-full" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
+                                    </div>
+                                );
+                            }
+                            if (vimeoMatch) {
+                                return (
+                                    <div className="w-full aspect-video rounded-xl overflow-hidden bg-black mt-1 mb-2 shadow-sm border border-zinc-200 dark:border-zinc-800" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                                        <iframe src={`https://player.vimeo.com/video/${vimeoMatch[1]}`} className="w-full h-full" frameBorder="0" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen></iframe>
+                                    </div>
+                                );
+                            }
+                            if (tiktokMatch) {
+                                return (
+                                    <div className="w-full flex justify-center mt-1 mb-2" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                                        <div className="w-full max-w-[300px] bg-black rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800">
+                                            <iframe src={`https://www.tiktok.com/embed/v2/${tiktokMatch[1]}`} style={{ width: '100%', height: '520px' }} frameBorder="0" allow="fullscreen" className="w-full"></iframe>
+                                        </div>
+                                    </div>
+                                );
+                            }
+                            if (nativeMatch) {
+                                return (
+                                    <div className="w-full mt-1 mb-2 rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800 bg-black flex justify-center" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                                        <video controls className="w-full max-h-[300px] object-contain">
+                                            <source src={nativeMatch[0]} />
+                                        </video>
+                                    </div>
+                                );
+                            }
+                        }
+
+                        return null;
+                    })()}
 
                     <p className="text-zinc-500 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed break-words">
                         {post.content}

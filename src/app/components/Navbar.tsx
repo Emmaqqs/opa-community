@@ -149,18 +149,18 @@ export default function Navbar() {
                                 </button>
 
                                 {showUserSearch && (
-                                    <div className="absolute right-0 mt-4 w-72 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200 p-2">
-                                        <div className="mb-2 p-2 pb-0 flex flex-col gap-2">
-                                            <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg">
+                                    <div className="absolute right-[-10px] sm:right-0 mt-4 w-[calc(100vw-1rem)] sm:w-[450px] md:w-[500px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200 p-2">
+                                        <div className="mb-2 p-2 pb-0 flex flex-col gap-3">
+                                            <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 p-1.5 rounded-xl">
                                                 <button
                                                     onClick={() => { setSearchType('users'); setSearchResults([]); }}
-                                                    className={`flex-1 text-[10px] font-bold uppercase tracking-widest py-1.5 rounded-md transition-all ${searchType === 'users' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                                                    className={`flex-1 text-xs font-bold uppercase tracking-widest py-2 rounded-lg transition-all ${searchType === 'users' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
                                                 >
                                                     Usuarios
                                                 </button>
                                                 <button
                                                     onClick={() => { setSearchType('posts'); setSearchResults([]); }}
-                                                    className={`flex-1 text-[10px] font-bold uppercase tracking-widest py-1.5 rounded-md transition-all ${searchType === 'posts' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                                                    className={`flex-1 text-xs font-bold uppercase tracking-widest py-2 rounded-lg transition-all ${searchType === 'posts' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
                                                 >
                                                     Posts
                                                 </button>
@@ -171,7 +171,7 @@ export default function Navbar() {
                                                 placeholder={searchType === 'users' ? "Buscar usuarios..." : "Buscar posts..."}
                                                 value={searchQuery}
                                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                                className="w-full bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all"
+                                                className="w-full bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all font-medium"
                                             />
                                         </div>
                                         <div className="flex flex-col gap-1 max-h-60 overflow-y-auto px-2 pb-2">

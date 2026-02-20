@@ -23,6 +23,8 @@ export default function CreatePostPage() {
     const [newCategoryName, setNewCategoryName] = useState("");
     const [parentCategoryId, setParentCategoryId] = useState<number | "none">("none");
 
+    const DRAFT_KEY = "opa_post_draft";
+
     // Preview State
     const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
 
@@ -33,7 +35,30 @@ export default function CreatePostPage() {
             setCategories(data);
         }
         fetchCategories();
+
+        // Load draft if exists
+        const savedDraft = localStorage.getItem(DRAFT_KEY);
+        if (savedDraft) {
+            try {
+                const parsed = JSON.parse(savedDraft);
+                if (parsed.title) setTitle(parsed.title);
+                if (parsed.content) setContent(parsed.content);
+                if (parsed.selectedCategories) setSelectedCategories(parsed.selectedCategories);
+            } catch (err) {
+                console.error("Error parsing draft", err);
+            }
+        }
     }, []);
+
+    const saveDraft = () => {
+        const draft = {
+            title,
+            content,
+            selectedCategories
+        };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        alert("Borrador guardado localmente en tu navegador.");
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -70,6 +95,7 @@ export default function CreatePostPage() {
             if (!res.ok) throw new Error("Error al publicar");
 
             setIsSuccess(true);
+            localStorage.removeItem(DRAFT_KEY); // Clear draft on success
             setTimeout(() => {
                 router.push("/");
             }, 2000);
@@ -315,6 +341,7 @@ export default function CreatePostPage() {
                 <div className="flex items-center justify-end gap-4 pb-20">
                     <button
                         type="button"
+                        onClick={saveDraft}
                         className="px-6 py-2 text-sm font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
                     >
                         Guardar Borrador
