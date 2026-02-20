@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Calendar, FileText, Settings, LogOut, Bookmark } from "lucide-react";
+import { authService, User } from "@/lib/auth";
 import { Post, Profile } from "@/lib/types";
 import PostCard from "@/app/components/PostCard";
 
@@ -12,6 +13,25 @@ export default function ProfilePage() {
     const [bookmarkedPosts, setBookmarkedPosts] = useState<Post[]>([]);
     const [activeTab, setActiveTab] = useState<'posts' | 'bookmarks'>('posts');
     const [loading, setLoading] = useState(true);
+    const [isEditing, setIsEditing] = useState(false);
+    const [newUsername, setNewUsername] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    const handleSaveProfile = async () => {
+        setSaving(true);
+        try {
+            const updated = await authService.updateProfile({ username: newUsername });
+            setProfile({
+                ...profile!,
+                username: updated.username
+            });
+            setIsEditing(false);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setSaving(false);
+        }
+    };
 
     useEffect(() => {
         async function fetchProfileData() {
@@ -29,6 +49,7 @@ export default function ProfilePage() {
                 };
 
                 setProfile(currentUser);
+                setNewUsername(currentUser.username);
                 // Filter posts for this user
                 setPosts(allPosts.filter((p: Post) => p.user_id === currentUser.id));
 
@@ -63,12 +84,22 @@ export default function ProfilePage() {
             <section className="relative overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30 p-8 sm:p-12">
                 <div className="relative z-10 flex flex-col sm:flex-row items-center gap-8">
                     <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-4xl font-black border-4 border-white dark:border-zinc-800 shadow-xl">
-                        {profile.username[0].toUpperCase()}
+                        {profile.username?.[0]?.toUpperCase() || "U"}
                     </div>
 
                     <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
                         <div>
-                            <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{profile.username}</h1>
+                            {isEditing ? (
+                                <input
+                                    type="text"
+                                    value={newUsername}
+                                    onChange={(e) => setNewUsername(e.target.value)}
+                                    className="text-3xl sm:text-4xl font-black tracking-tight bg-transparent border-b-2 border-zinc-300 dark:border-zinc-700 focus:outline-none focus:border-zinc-900 dark:focus:border-white transition-colors w-full max-w-[200px]"
+                                    autoFocus
+                                />
+                            ) : (
+                                <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{profile.username}</h1>
+                            )}
                             <div className="flex items-center gap-2 text-zinc-500 mt-1">
                                 <Calendar size={14} />
                                 <span className="text-sm">Se unió el {new Date(profile.created_at).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
@@ -84,10 +115,34 @@ export default function ProfilePage() {
                                 <Bookmark size={16} className="text-zinc-400" />
                                 <span className="text-sm font-bold">{bookmarkedPosts.length} Favoritos</span>
                             </div>
-                            <button className="flex items-center gap-2 px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-bold hover:opacity-90 transition-opacity">
-                                <Settings size={16} />
-                                Editar Perfil
-                            </button>
+                            {isEditing ? (
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={handleSaveProfile}
+                                        disabled={saving}
+                                        className="px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
+                                    >
+                                        {saving ? "Guardando..." : "Guardar"}
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setIsEditing(false);
+                                            setNewUsername(profile.username);
+                                        }}
+                                        className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-xl text-sm font-bold hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
+                                    onClick={() => setIsEditing(true)}
+                                    className="flex items-center gap-2 px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-bold hover:opacity-90 transition-opacity"
+                                >
+                                    <Settings size={16} />
+                                    Editar Perfil
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>
