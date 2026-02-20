@@ -36,21 +36,15 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
                 <span className="sr-only">Home</span>
             </Link>
 
-            {pathItems.map((item, index) => (
+            {pathItems.map((item) => (
                 <React.Fragment key={item.href}>
                     <ChevronRight size={14} className="text-zinc-300 dark:text-zinc-700" />
-                    {index === pathItems.length - 1 ? (
-                        <span className="font-semibold text-zinc-900 dark:text-white truncate max-w-[200px] sm:max-w-md">
-                            {item.label}
-                        </span>
-                    ) : (
-                        <Link
-                            href={item.href}
-                            className="hover:text-zinc-900 dark:hover:text-white transition-colors"
-                        >
-                            {item.label}
-                        </Link>
-                    )}
+                    <Link
+                        href={item.href}
+                        className="hover:text-zinc-900 dark:hover:text-white transition-colors max-w-[150px] truncate"
+                    >
+                        {item.label}
+                    </Link>
                 </React.Fragment>
             ))}
         </nav>

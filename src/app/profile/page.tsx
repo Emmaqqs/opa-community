@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { User, Calendar, FileText, Settings, LogOut } from "lucide-react";
+import { Calendar, FileText, Settings, LogOut, Bookmark } from "lucide-react";
 import { Post, Profile } from "@/lib/types";
 import PostCard from "@/app/components/PostCard";
 
 export default function ProfilePage() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [posts, setPosts] = useState<Post[]>([]);
+    const [bookmarkedPosts, setBookmarkedPosts] = useState<Post[]>([]);
+    const [activeTab, setActiveTab] = useState<'posts' | 'bookmarks'>('posts');
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -29,6 +31,10 @@ export default function ProfilePage() {
                 setProfile(currentUser);
                 // Filter posts for this user
                 setPosts(allPosts.filter((p: Post) => p.user_id === currentUser.id));
+
+                // Filter bookmarked posts
+                const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
+                setBookmarkedPosts(allPosts.filter((p: Post) => bookmarks.includes(p.id)));
             } catch (err) {
                 console.error(err);
             } finally {
@@ -48,6 +54,8 @@ export default function ProfilePage() {
     }
 
     if (!profile) return null;
+
+    const currentPosts = activeTab === 'posts' ? posts : bookmarkedPosts;
 
     return (
         <div className="flex flex-col gap-10 animate-in fade-in duration-500">
@@ -72,6 +80,10 @@ export default function ProfilePage() {
                                 <FileText size={16} className="text-zinc-400" />
                                 <span className="text-sm font-bold">{posts.length} Posts</span>
                             </div>
+                            <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm">
+                                <Bookmark size={16} className="text-zinc-400" />
+                                <span className="text-sm font-bold">{bookmarkedPosts.length} Favoritos</span>
+                            </div>
                             <button className="flex items-center gap-2 px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-bold hover:opacity-90 transition-opacity">
                                 <Settings size={16} />
                                 Editar Perfil
@@ -86,27 +98,40 @@ export default function ProfilePage() {
 
             {/* Posts Section */}
             <section className="flex flex-col gap-6">
-                <div className="flex items-center justify-between">
-                    <h2 className="text-2xl font-black tracking-tight">Mis Publicaciones</h2>
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
+                    <div className="flex items-center gap-6">
+                        <button
+                            onClick={() => setActiveTab('posts')}
+                            className={`text-xl font-black tracking-tight transition-colors ${activeTab === 'posts' ? "text-zinc-900 dark:text-white underline underline-offset-8 decoration-zinc-900 dark:decoration-white" : "text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-500"}`}
+                        >
+                            Mis Publicaciones
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('bookmarks')}
+                            className={`text-xl font-black tracking-tight transition-colors ${activeTab === 'bookmarks' ? "text-zinc-900 dark:text-white underline underline-offset-8 decoration-zinc-900 dark:decoration-white" : "text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-500"}`}
+                        >
+                            Favoritos
+                        </button>
+                    </div>
                     <Link href="/create" className="text-sm font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors">
                         + Crear nuevo
                     </Link>
                 </div>
 
-                {posts.length > 0 ? (
-                    <div className="grid grid-cols-1 gap-6">
-                        {posts.map((post) => (
+                {currentPosts.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        {currentPosts.map((post) => (
                             <PostCard key={post.id} post={post} />
                         ))}
                     </div>
                 ) : (
                     <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl gap-4">
                         <div className="h-12 w-12 rounded-full bg-zinc-50 dark:bg-zinc-900 flex items-center justify-center text-zinc-400">
-                            ?
+                            {activeTab === 'posts' ? <FileText size={24} /> : <Bookmark size={24} />}
                         </div>
                         <div className="text-center">
-                            <p className="font-bold">Aún no has publicado nada</p>
-                            <p className="text-sm text-zinc-500">Tus soluciones técnicas aparecerán aquí.</p>
+                            <p className="font-bold">{activeTab === 'posts' ? "Aún no has publicado nada" : "No tienes nada guardado"}</p>
+                            <p className="text-sm text-zinc-500">{activeTab === 'posts' ? "Tus soluciones técnicas aparecerán aquí." : "Guarda posts importantes para verlos aquí."}</p>
                         </div>
                     </div>
                 )}

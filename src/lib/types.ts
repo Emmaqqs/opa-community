@@ -29,6 +29,7 @@ export interface Comment {
     id: string;
     post_id: string;
     user_id: string;
+    parent_id: string | null;
     content: string;
     is_deleted: boolean;
     created_at: string;

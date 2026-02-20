@@ -19,6 +19,7 @@ export default function CreatePostPage() {
     // New Category State
     const [isAddingCategory, setIsAddingCategory] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState("");
+    const [parentCategoryId, setParentCategoryId] = useState<number | "none">("none");
 
     // Preview State
     const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
@@ -63,13 +64,14 @@ export default function CreatePostPage() {
         const newCat: Category = {
             id: Math.floor(Math.random() * 1000) + 10, // Mock ID
             name: newCategoryName.trim(),
-            parent_id: null,
+            parent_id: parentCategoryId === "none" ? null : parentCategoryId,
             created_at: new Date().toISOString()
         };
 
         setCategories([...categories, newCat]);
         setSelectedCategories([...selectedCategories, newCat.id]);
         setNewCategoryName("");
+        setParentCategoryId("none");
         setIsAddingCategory(false);
     };
 
@@ -84,6 +86,8 @@ export default function CreatePostPage() {
             </div>
         );
     }
+
+    const rootCategories = categories.filter(c => !c.parent_id);
 
     return (
         <div className="flex flex-col gap-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -119,67 +123,98 @@ export default function CreatePostPage() {
                 </div>
 
                 {/* Categories Selection */}
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-4">
                     <span className="text-sm font-bold uppercase tracking-wider text-zinc-500">
                         Categorías <span className="text-red-500">*</span>
                     </span>
-                    <div className="flex flex-wrap gap-2 items-center">
-                        {categories.map((cat) => (
-                            <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => toggleCategory(cat.id)}
-                                className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${selectedCategories.includes(cat.id)
-                                        ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-                                        : "bg-transparent border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:border-zinc-400"
-                                    }`}
-                            >
-                                {cat.name}
-                            </button>
-                        ))}
+
+                    <div className="flex flex-col gap-6">
+                        {rootCategories.map(rootCat => {
+                            const subs = categories.filter(c => c.parent_id === rootCat.id);
+                            return (
+                                <div key={rootCat.id} className="flex flex-col gap-3">
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleCategory(rootCat.id)}
+                                            className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${selectedCategories.includes(rootCat.id)
+                                                ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                                                : "bg-transparent border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:border-zinc-400"
+                                                }`}
+                                        >
+                                            {rootCat.name}
+                                        </button>
+                                        <div className="h-px flex-1 bg-zinc-100 dark:bg-zinc-800" />
+                                    </div>
+
+                                    {subs.length > 0 && (
+                                        <div className="flex flex-wrap gap-2 pl-6 border-l-2 border-zinc-100 dark:border-zinc-800 ml-4 py-1">
+                                            {subs.map(sub => (
+                                                <button
+                                                    key={sub.id}
+                                                    type="button"
+                                                    onClick={() => toggleCategory(sub.id)}
+                                                    className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${selectedCategories.includes(sub.id)
+                                                        ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                                                        : "bg-zinc-50 dark:bg-zinc-900/50 border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:border-zinc-400"
+                                                        }`}
+                                                >
+                                                    {sub.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
 
                         {isAddingCategory ? (
-                            <div className="flex items-center gap-2 animate-in slide-in-from-left-2 duration-300">
+                            <div className="flex flex-col gap-3 p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 max-w-md animate-in slide-in-from-top-2 duration-300">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Nueva Categoría</span>
                                 <input
                                     type="text"
                                     autoFocus
-                                    placeholder="Nueva categoría..."
+                                    placeholder="Nombre de la categoría..."
                                     value={newCategoryName}
                                     onChange={(e) => setNewCategoryName(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            e.preventDefault();
-                                            handleAddCategory();
-                                        } else if (e.key === 'Escape') {
-                                            setIsAddingCategory(false);
-                                        }
-                                    }}
-                                    className="px-4 py-2 rounded-full text-xs font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-400 w-40"
+                                    className="px-4 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black focus:outline-none focus:ring-1 focus:ring-zinc-400"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={handleAddCategory}
-                                    className="p-2 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-80 transition-opacity"
+
+                                <select
+                                    value={parentCategoryId}
+                                    onChange={(e) => setParentCategoryId(e.target.value === "none" ? "none" : Number(e.target.value))}
+                                    className="px-4 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black text-zinc-500"
                                 >
-                                    <span className="sr-only">Añadir</span>
-                                    ✓
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsAddingCategory(false)}
-                                    className="p-2 rounded-full border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
-                                >
-                                    <span className="sr-only">Cancelar</span>
-                                    ✕
-                                </button>
+                                    <option value="none">Sin Padre (Categoría Principal)</option>
+                                    {rootCategories.map(c => (
+                                        <option key={c.id} value={c.id}>Subcategoría de: {c.name}</option>
+                                    ))}
+                                </select>
+
+                                <div className="flex justify-end gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsAddingCategory(false)}
+                                        className="px-4 py-2 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleAddCategory}
+                                        className="px-6 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold hover:opacity-80 transition-opacity"
+                                    >
+                                        Añadir
+                                    </button>
+                                </div>
                             </div>
                         ) : (
                             <button
                                 type="button"
                                 onClick={() => setIsAddingCategory(true)}
-                                className="px-4 py-2 rounded-full text-xs font-bold border border-dashed border-zinc-300 dark:border-zinc-700 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+                                className="w-full py-4 rounded-2xl text-xs font-bold border-2 border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-zinc-600 hover:border-zinc-400 dark:hover:text-zinc-300 transition-all flex items-center justify-center gap-2"
                             >
-                                + Nueva Categoría
+                                + Nueva Categoría / Subcategoría
                             </button>
                         )}
                     </div>

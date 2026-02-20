@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Post } from "@/lib/types";
+import { calculateReadingTime } from "@/lib/utils/reading-time";
 
 interface PostCardProps {
     post: Post;
@@ -9,6 +10,7 @@ export default function PostCard({ post }: PostCardProps) {
     const { id, title, content, created_at, profiles, categories } = post;
     const author = profiles?.username || "Anónimo";
     const date = new Date(created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+    const readingTime = calculateReadingTime(content);
     const preview = content.length > 150 ? content.substring(0, 150) + "..." : content;
 
     return (
@@ -19,6 +21,8 @@ export default function PostCard({ post }: PostCardProps) {
                         <span>{author}</span>
                         <span>•</span>
                         <span>{date}</span>
+                        <span>•</span>
+                        <span>{readingTime} min lectura</span>
                     </div>
 
                     <h2 className="text-xl font-bold group-hover:text-zinc-600 dark:group-hover:text-zinc-400 transition-colors line-clamp-2">
