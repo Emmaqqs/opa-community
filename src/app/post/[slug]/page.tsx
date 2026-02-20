@@ -9,7 +9,7 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2 } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download } from "lucide-react";
 import { authService } from "@/lib/auth";
 
 interface CommentItemProps {
@@ -241,6 +241,28 @@ export default function PostPage() {
         }
     };
 
+    const exportToMarkdown = () => {
+        if (!post) return;
+        const frontmatter = `---
+title: ${post.title}
+author: ${post.profiles?.username || 'Unknown'}
+categories: ${post.categories?.map(c => c.name).join(', ') || 'None'}
+date: ${new Date(post.created_at).toISOString()}
+---
+
+`;
+        const fullContent = frontmatter + post.content;
+        const blob = new Blob([fullContent], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${post.slug || 'post'}.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+
     const handleComment = async (parentId: string | null = null, contentOverride: string | null = null) => {
         if (!user) return alert("Inicia sesión para comentar");
 
@@ -373,6 +395,13 @@ export default function PostPage() {
                         title="Modo Enfoque (Zen)"
                     >
                         <Maximize2 size={18} />
+                    </button>
+                    <button
+                        onClick={exportToMarkdown}
+                        className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 transition-colors"
+                        title="Exportar como .md"
+                    >
+                        <Download size={18} />
                     </button>
                     <button
                         onClick={toggleBookmark}

@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import CopyButton from "./CopyButton";
+import DOMPurify from "isomorphic-dompurify";
 
 interface MarkdownRendererProps {
     content: string;
@@ -19,6 +20,13 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
             .replace(/[\s_-]+/g, '-')
             .replace(/^-+|-+$/g, '');
     };
+
+    // Sanitize content before passing to ReactMarkdown
+    const sanitizedContent = DOMPurify.sanitize(content, {
+        USE_PROFILES: { html: true },
+        ALLOWED_TAGS: ['b', 'i', 'em', 'strong', 'a', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'span', 'br', 'hr', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+        ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'title', 'class', 'id']
+    });
 
     return (
         <div className="prose prose-zinc dark:prose-invert max-w-none prose-pre:bg-transparent prose-pre:p-0">
@@ -78,7 +86,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
                     ),
                 }}
             >
-                {content}
+                {sanitizedContent}
             </ReactMarkdown>
         </div>
     );
