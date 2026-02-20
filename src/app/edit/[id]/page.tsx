@@ -8,6 +8,7 @@ import MarkdownRenderer from "@/app/components/MarkdownRenderer";
 import MentionTextarea from "@/app/components/MentionTextarea";
 import { Eye, Edit3, Plus } from "lucide-react";
 import { authService } from "@/lib/auth";
+import Modal from "@/app/components/Modal";
 
 export default function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
@@ -23,6 +24,8 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     const [isAddingCategory, setIsAddingCategory] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState("");
     const [parentCategoryId, setParentCategoryId] = useState<number | "none">("none");
+
+    const [alertState, setAlertState] = useState<{ message: string; onConfirm?: () => void } | null>(null);
 
     // Preview State
     const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
@@ -46,7 +49,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
 
             } catch (err) {
                 console.error(err);
-                alert("Hubo un error cargando los datos de la publicación.");
+                setAlertState({ message: "Hubo un error cargando los datos de la publicación." });
             }
         }
         fetchInitialData();
@@ -57,13 +60,15 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         const user = await authService.getUser();
 
         if (!user) {
-            alert("Debes iniciar sesión para publicar.");
-            router.push("/login");
+            setAlertState({
+                message: "Debes iniciar sesión para publicar.",
+                onConfirm: () => router.push("/login")
+            });
             return;
         }
 
         if (!title.trim() || !content.trim() || selectedCategories.length === 0) {
-            alert("Por favor completa todos los campos obligatorios.");
+            setAlertState({ message: "Por favor completa todos los campos obligatorios." });
             return;
         }
 
@@ -91,7 +96,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
             }, 2000);
         } catch (error) {
             console.error(error);
-            alert("Hubo un error al crear la publicación.");
+            setAlertState({ message: "Hubo un error al guardar los cambios." });
         } finally {
             setIsSubmitting(false);
         }
@@ -130,7 +135,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
             setIsAddingCategory(false);
         } catch (error) {
             console.error(error);
-            alert("No se pudo crear la categoría.");
+            setAlertState({ message: "No se pudo crear la categoría." });
         }
     };
 
@@ -350,6 +355,13 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
                     </button>
                 </div>
             </form>
+
+            <Modal isOpen={!!alertState} onClose={() => {
+                if (alertState?.onConfirm) alertState.onConfirm();
+                setAlertState(null);
+            }} title="Aviso">
+                {alertState?.message}
+            </Modal>
         </div>
     );
 }
