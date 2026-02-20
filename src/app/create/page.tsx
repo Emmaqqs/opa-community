@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Category } from "@/lib/types";
 import MarkdownRenderer from "@/app/components/MarkdownRenderer";
+import MentionTextarea from "@/app/components/MentionTextarea";
 import { Eye, Edit3, Plus } from "lucide-react";
 import { authService } from "@/lib/auth";
 
@@ -290,13 +291,12 @@ export default function CreatePostPage() {
 
                     <div className="min-h-[400px]">
                         {viewMode === 'edit' ? (
-                            <textarea
-                                required
+                            <MentionTextarea
                                 value={content}
-                                onChange={(e) => setContent(e.target.value)}
+                                onChange={(val) => setContent(val)}
                                 placeholder="Describe tu solución técnica aquí..."
                                 className="w-full min-h-[400px] p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all font-mono text-sm leading-relaxed"
-                            ></textarea>
+                            />
                         ) : (
                             <div className="p-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black min-h-[400px]">
                                 {content.trim() ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Post } from "@/lib/types";
 import { Clock, MessageSquare, ChevronUp, ChevronDown } from "lucide-react";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
@@ -12,6 +13,7 @@ interface PostCardProps {
 }
 
 export default function PostCard({ post }: PostCardProps) {
+    const router = useRouter();
     const readingTime = calculateReadingTime(post.content);
     const [score, setScore] = useState(post.score || 0);
     const [userVote, setUserVote] = useState(0);
@@ -104,7 +106,7 @@ export default function PostCard({ post }: PostCardProps) {
                     </button>
                 </div>
 
-                <div className="flex flex-col flex-1 gap-4">
+                <div className="flex flex-col flex-1 gap-4 min-w-0">
                     <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap gap-2">
                             {post.categories?.map((cat) => (
@@ -113,18 +115,27 @@ export default function PostCard({ post }: PostCardProps) {
                                 </span>
                             ))}
                         </div>
-                        <h2 className="text-xl font-black tracking-tight leading-tight group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors">
+                        <h2 className="text-xl font-black tracking-tight leading-tight group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors truncate">
                             {post.title}
                         </h2>
                     </div>
 
-                    <p className="text-zinc-500 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed">
+                    <p className="text-zinc-500 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed break-words">
                         {post.content}
                     </p>
 
                     <footer className="mt-auto pt-4 flex items-center justify-between text-xs text-zinc-400">
                         <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-3">
+                            <button
+                                className="flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 p-1.5 -ml-1.5 rounded-full transition-colors"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (post.profiles?.username) {
+                                        router.push(`/profile/${post.profiles.username}`);
+                                    }
+                                }}
+                            >
                                 <div className="h-10 w-10 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold border border-zinc-200 dark:border-zinc-700">
                                     {post.profiles?.avatar_url ? (
                                         <img src={post.profiles.avatar_url} alt={post.profiles.username} className="h-full w-full object-cover" />
@@ -132,8 +143,8 @@ export default function PostCard({ post }: PostCardProps) {
                                         post.profiles?.username?.[0]?.toUpperCase() || "U"
                                     )}
                                 </div>
-                                <span className="font-bold text-zinc-600 dark:text-zinc-300">{post.profiles?.username}</span>
-                            </div>
+                                <span className="font-bold text-zinc-600 dark:text-zinc-300 pr-2">{post.profiles?.username}</span>
+                            </button>
                             <div className="flex items-center gap-1">
                                 <Clock size={12} />
                                 <span>{readingTime} min</span>

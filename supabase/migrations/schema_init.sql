@@ -29,6 +29,7 @@ create table posts (
   slug text unique,
   content text not null,
   vote_score int default 0,
+  hot_score numeric default 0,
   is_deleted boolean default false,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
@@ -45,6 +46,9 @@ create table post_categories (
 alter table posts add column fts tsvector 
 generated always as (to_tsvector('spanish', title || ' ' || content)) stored;
 create index posts_fts_idx on posts using gin (fts);
+create index posts_created_at_idx on posts (created_at desc);
+create index posts_user_id_idx on posts (user_id);
+create index posts_hot_score_idx on posts (hot_score desc);
 
 -- Comments (with hierarchy)
 create table comments (
@@ -56,6 +60,8 @@ create table comments (
   is_deleted boolean default false,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+create index comments_post_id_idx on comments (post_id);
+create index comments_parent_id_idx on comments (parent_id);
 
 -- Bookmarks
 create table bookmarks (
@@ -74,6 +80,14 @@ create table votes (
   primary key (user_id, post_id)
 );
 
+-- Follows
+create table follows (
+  follower_id uuid references profiles(id) on delete cascade not null,
+  following_id uuid references profiles(id) on delete cascade not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  primary key (follower_id, following_id)
+);
+
 -- 3. ROW LEVEL SECURITY (RLS)
 
 alter table profiles enable row level security;
@@ -83,6 +97,7 @@ alter table post_categories enable row level security;
 alter table comments enable row level security;
 alter table bookmarks enable row level security;
 alter table votes enable row level security;
+alter table follows enable row level security;
 
 -- Public Profiles are viewable by everyone
 create policy "Public profiles are viewable by everyone" on profiles for select using (true);
@@ -96,7 +111,7 @@ create policy "Authenticated users can insert categories" on categories for inse
 create policy "Posts are viewable by everyone" on posts for select using (not is_deleted);
 create policy "Users can view own posts always" on posts for select using (auth.uid() = user_id);
 create policy "Users can insert posts" on posts for insert with check (auth.uid() = user_id);
-create policy "Users can update own posts" on posts for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users can update own posts" on posts for update using (auth.uid() = user_id and not is_deleted) with check (auth.uid() = user_id);
 
 -- Post Categories
 create policy "Post categories viewable by everyone" on post_categories for select using (true);
@@ -108,7 +123,7 @@ create policy "Users can assign categories to own posts" on post_categories for 
 create policy "Comments viewable by everyone" on comments for select using (not is_deleted);
 create policy "Users can view own comments always" on comments for select using (auth.uid() = user_id);
 create policy "Users can insert comments" on comments for insert with check (auth.uid() = user_id);
-create policy "Users can update own comments" on comments for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users can update own comments" on comments for update using (auth.uid() = user_id and not is_deleted) with check (auth.uid() = user_id);
 
 -- Bookmarks (Private)
 create policy "Users can view own bookmarks" on bookmarks for select using (auth.uid() = user_id);
@@ -118,8 +133,13 @@ create policy "Users can delete own bookmarks" on bookmarks for delete using (au
 -- Votes
 create policy "Votes are viewable by everyone" on votes for select using (true);
 create policy "Users can insert own votes" on votes for insert with check (auth.uid() = user_id);
-create policy "Users can update own votes" on votes for update using (auth.uid() = user_id);
+create policy "Users can update own votes" on votes for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users can delete own votes" on votes for delete using (auth.uid() = user_id);
+
+-- Follows
+create policy "Follows viewable by everyone" on follows for select using (true);
+create policy "Users can follow others" on follows for insert with check (auth.uid() = follower_id);
+create policy "Users can unfollow" on follows for delete using (auth.uid() = follower_id);
 
 -- 4. FUNCTIONS & TRIGGERS
 
@@ -157,21 +177,30 @@ create trigger on_posts_updated
   before update on public.posts
   for each row execute procedure public.handle_updated_at();
 
--- Trigger para Lógica de Votos (score cache)
+-- Trigger para Lógica de Votos (score cache y hot_score)
 create or replace function public.update_post_vote_score()
 returns trigger as $$
+declare
+  v_created_at timestamptz;
+  v_new_score int;
 begin
+  -- Obtener la fecha de creacion para la formula de hot_score
+  select created_at into v_created_at from public.posts where id = coalesce(new.post_id, old.post_id);
+
   if (tg_op = 'INSERT') then
     update public.posts 
-    set vote_score = vote_score + new.value
+    set vote_score = vote_score + new.value,
+        hot_score = log(10, abs(vote_score + new.value) + 1) + (extract(epoch from v_created_at) / 45000)
     where id = new.post_id;
   elsif (tg_op = 'UPDATE') then
     update public.posts
-    set vote_score = vote_score - old.value + new.value
+    set vote_score = vote_score - old.value + new.value,
+        hot_score = log(10, abs(vote_score - old.value + new.value) + 1) + (extract(epoch from v_created_at) / 45000)
     where id = new.post_id;
   elsif (tg_op = 'DELETE') then
     update public.posts
-    set vote_score = vote_score - old.value
+    set vote_score = vote_score - old.value,
+        hot_score = log(10, abs(vote_score - old.value) + 1) + (extract(epoch from v_created_at) / 45000)
     where id = old.post_id;
   end if;
   return null;
@@ -259,7 +288,7 @@ declare
 begin
   select user_id into post_owner_id from public.posts where id = new.post_id;
   
-  if (new.value > 0 and new.user_id != post_owner_id) then
+  if (tg_op = 'INSERT' and new.value > 0 and new.user_id != post_owner_id) then
     insert into public.notifications (user_id, actor_id, type, post_id)
     values (post_owner_id, new.user_id, 'upvote', new.post_id);
   end if;
@@ -268,5 +297,63 @@ end;
 $$ language plpgsql security definer;
 
 create trigger on_vote_notification
-  after insert or update on public.votes
+  after insert on public.votes
   for each row execute procedure public.handle_vote_notification();
+
+-- Trigger para Menciones automáticas (@usuario)
+create or replace function public.handle_mentions()
+returns trigger as $$
+declare
+  mentioned_username text;
+  mentioned_user_id uuid;
+begin
+  for mentioned_username in 
+    select distinct unnest(regexp_matches(new.content, '@([a-zA-Z0-9_]{3,20})', 'g'))
+  loop
+    select id into mentioned_user_id from public.profiles where username = mentioned_username;
+    
+    if (mentioned_user_id is not null and mentioned_user_id != new.user_id) then
+      if (tg_table_name = 'posts') then
+        insert into public.notifications (user_id, actor_id, type, post_id)
+        values (mentioned_user_id, new.user_id, 'mention', new.id);
+      elsif (tg_table_name = 'comments') then
+        insert into public.notifications (user_id, actor_id, type, post_id, comment_id)
+        values (mentioned_user_id, new.user_id, 'mention', new.post_id, new.id);
+      end if;
+    end if;
+  end loop;
+
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_post_mention
+  after insert on public.posts
+  for each row execute procedure public.handle_mentions();
+
+create trigger on_comment_mention
+  after insert on public.comments
+  for each row execute procedure public.handle_mentions();
+
+-- Trigger para notificar a seguidores cuando hay un nuevo post
+create or replace function public.handle_new_post_notification()
+returns trigger as $$
+declare
+  follower record;
+begin
+  -- Solo notificar si no esta borrado inicialmente
+  if (not new.is_deleted) then
+    for follower in 
+      select follower_id from public.follows where following_id = new.user_id
+    loop
+      insert into public.notifications (user_id, actor_id, type, post_id)
+      values (follower.follower_id, new.user_id, 'new_post', new.id);
+    end loop;
+  end if;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_new_post_notification
+  after insert on public.posts
+  for each row execute procedure public.handle_new_post_notification();

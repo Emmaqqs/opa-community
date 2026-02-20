@@ -52,7 +52,7 @@ export interface Notification {
     id: string;
     user_id: string;
     actor_id: string;
-    type: 'comment' | 'upvote';
+    type: 'comment' | 'upvote' | 'mention' | 'new_post' | 'follow';
     post_id: string;
     comment_id?: string;
     is_read: boolean;

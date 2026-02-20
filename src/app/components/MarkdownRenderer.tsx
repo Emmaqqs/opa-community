@@ -6,9 +6,56 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import CopyButton from "./CopyButton";
 import DOMPurify from "isomorphic-dompurify";
+import { visit } from "unist-util-visit";
 
 interface MarkdownRendererProps {
     content: string;
+}
+
+function remarkMentions() {
+    return (tree: any) => {
+        visit(tree, 'text', (node, index, parent) => {
+            const regex = /(^|\s)@(\w+)/g;
+            if (!regex.test(node.value) || !parent) return;
+
+            regex.lastIndex = 0;
+            const newChildren: any[] = [];
+            let lastIndex = 0;
+            let match;
+
+            while ((match = regex.exec(node.value)) !== null) {
+                const space = match[1];
+                const username = match[2];
+                const start = match.index;
+                const end = regex.lastIndex;
+
+                if (start > lastIndex) {
+                    newChildren.push({ type: 'text', value: node.value.slice(lastIndex, start) });
+                }
+
+                if (space) {
+                    newChildren.push({ type: 'text', value: space });
+                }
+
+                newChildren.push({
+                    type: 'link',
+                    url: `/profile/${username}`,
+                    children: [{ type: 'text', value: `@${username}` }]
+                });
+
+                lastIndex = end;
+            }
+
+            if (lastIndex < node.value.length) {
+                newChildren.push({ type: 'text', value: node.value.slice(lastIndex) });
+            }
+
+            if (typeof index === 'number') {
+                parent.children.splice(index, 1, ...newChildren);
+                return index + newChildren.length;
+            }
+        });
+    };
 }
 
 export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
@@ -31,7 +78,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
     return (
         <div className="prose prose-zinc dark:prose-invert max-w-none prose-pre:bg-transparent prose-pre:p-0">
             <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
+                remarkPlugins={[remarkGfm, remarkMentions]}
                 components={{
                     code({ node, inline, className, children, ...props }: any) {
                         const match = /language-(\w+)/.exec(className || "");
@@ -79,11 +126,20 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
                         </div>
                     ),
                     // Custom link
-                    a: ({ href, children }) => (
-                        <a href={href} target="_blank" rel="noopener noreferrer" className="text-zinc-900 dark:text-zinc-100 font-medium underline underline-offset-4 decoration-zinc-300 hover:decoration-zinc-900 transition-colors">
-                            {children}
-                        </a>
-                    ),
+                    a: ({ href, children, ...props }) => {
+                        if (href?.startsWith('/profile/')) {
+                            return (
+                                <a href={href} className="text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/30 px-1.5 py-0.5 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors no-underline">
+                                    {children}
+                                </a>
+                            );
+                        }
+                        return (
+                            <a href={href} target="_blank" rel="noopener noreferrer" className="text-zinc-900 dark:text-zinc-100 font-medium underline underline-offset-4 decoration-zinc-300 hover:decoration-zinc-900 transition-colors" {...props}>
+                                {children}
+                            </a>
+                        );
+                    },
                 }}
             >
                 {sanitizedContent}

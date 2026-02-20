@@ -126,12 +126,12 @@ export default function Navbar() {
                                                 notifications.map(n => (
                                                     <div key={n.id} className="relative group/notif">
                                                         <Link
-                                                            href={`/post/${n.post?.slug}`}
+                                                            href={n.type === 'follow' && n.actor?.username ? `/profile/${n.actor.username}` : (n.post?.slug ? `/post/${n.post.slug}` : '#')}
                                                             onClick={() => {
                                                                 setShowNotifications(false);
                                                                 handleMarkAsRead(n);
                                                             }}
-                                                            className={`p-4 pr-12 flex gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors border-b border-zinc-50 dark:border-zinc-800/50 last:border-0 ${!n.is_read ? "bg-zinc-50/50 dark:bg-zinc-800/20" : ""}`}
+                                                            className={`p-4 pr-12 flex gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors border-b border-zinc-50 dark:border-zinc-800/50 last:border-0 ${!n.is_read ? "bg-zinc-50/50 dark:bg-zinc-800/20" : ""} ${!n.post?.slug && n.type !== 'follow' ? "cursor-default pointer-events-none" : ""}`}
                                                         >
                                                             <div className="h-8 w-8 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex-shrink-0 relative">
                                                                 {n.actor?.avatar_url ? (
@@ -148,11 +148,19 @@ export default function Navbar() {
                                                             <div className="flex flex-col gap-1">
                                                                 <p className="text-xs text-zinc-600 dark:text-zinc-300">
                                                                     <span className="font-bold text-zinc-900 dark:text-white">{n.actor?.username}</span>
-                                                                    {n.type === 'comment' ? " comentó en tu publicación: " : " le dio upvote a: "}
-                                                                    <span className="font-bold underline">"{n.post?.title}"</span>
+                                                                    {n.type === 'comment' && " comentó en tu publicación. "}
+                                                                    {n.type === 'upvote' && " le dio upvote a tu publicación. "}
+                                                                    {n.type === 'mention' && " te mencionó en una publicación. "}
+                                                                    {n.type === 'new_post' && " ha publicado algo nuevo. "}
+                                                                    {n.type === 'follow' && " ha comenzado a seguirte. "}
+                                                                    {n.post?.title && <span className="font-bold underline">"{n.post?.title}"</span>}
                                                                 </p>
-                                                                <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                                                                    {n.type === 'comment' ? <MessageSquare size={10} /> : <ArrowBigUp size={10} className="text-orange-500" />}
+                                                                <span className="text-[10px] text-zinc-400 flex items-center gap-1 mt-1">
+                                                                    {n.type === 'comment' && <MessageSquare size={10} />}
+                                                                    {n.type === 'upvote' && <ArrowBigUp size={10} className="text-orange-500" />}
+                                                                    {n.type === 'mention' && <span className="text-blue-500 font-bold">@</span>}
+                                                                    {n.type === 'new_post' && <span className="text-emerald-500 font-bold">📝</span>}
+                                                                    {n.type === 'follow' && <span className="text-purple-500 font-bold">👥</span>}
                                                                     {new Date(n.created_at).toLocaleDateString()}
                                                                 </span>
                                                             </div>

@@ -9,8 +9,10 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck } from "lucide-react";
 import { authService } from "@/lib/auth";
+import { supabase } from "@/lib/supabase/client";
+import MentionTextarea from "@/app/components/MentionTextarea";
 
 interface CommentItemProps {
     comment: Comment;
@@ -45,7 +47,7 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
     return (
         <div className={`flex flex-col ${level > 0 ? "ml-4 sm:ml-10 border-l-2 border-zinc-200 dark:border-zinc-800/60 pl-4 sm:pl-8 pb-2" : "gap-4"}`}>
             <div className="flex flex-col gap-3 p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800/50 relative">
-                <div className="flex items-center gap-2 text-sm">
+                <Link href={`/profile/${comment.profiles?.username}`} className="flex items-center gap-2 text-sm hover:underline hover:text-blue-500 w-fit">
                     <div className="h-6 w-6 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold">
                         {comment.profiles?.avatar_url ? (
                             <img src={comment.profiles.avatar_url} alt={comment.profiles.username} className="h-full w-full object-cover" />
@@ -54,9 +56,9 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
                         )}
                     </div>
                     <span className="font-bold">{comment.profiles?.username}</span>
-                    <span className="text-zinc-400 text-xs">{new Date(comment.created_at).toLocaleDateString()}</span>
-                </div>
-                <p className="text-zinc-700 dark:text-zinc-300 text-sm leading-relaxed">{comment.content}</p>
+                    <span className="text-zinc-400 text-xs no-underline">{new Date(comment.created_at).toLocaleDateString()}</span>
+                </Link>
+                <MarkdownRenderer content={comment.content} />
                 <div className="flex items-center gap-4 mt-1">
                     <button
                         onClick={() => user ? setReplyingTo(isReplying ? null : comment.id) : alert("Inicia sesión para responder")}
@@ -76,13 +78,12 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
 
                 {isReplying && (
                     <div className="mt-4 flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
-                        <textarea
+                        <MentionTextarea
                             placeholder="Escribe tu respuesta..."
-                            autoFocus
                             value={replyContent}
-                            onChange={(e) => setReplyContent(e.target.value)}
+                            onChange={(val) => setReplyContent(val)}
                             className="w-full min-h-[80px] p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all resize-none text-xs"
-                        ></textarea>
+                        />
                         <button
                             onClick={handleSendReply}
                             disabled={submitting || !replyContent.trim()}
@@ -134,6 +135,8 @@ export default function PostPage() {
     const [submittingComment, setSubmittingComment] = useState(false);
     const [shareTooltip, setShareTooltip] = useState(false);
     const [replyingTo, setReplyingTo] = useState<string | null>(null);
+    const [isFollowing, setIsFollowing] = useState(false);
+    const [followLoading, setFollowLoading] = useState(false);
 
     useEffect(() => {
         const checkUser = async () => {
@@ -155,6 +158,22 @@ export default function PostPage() {
             setUserVote(0);
         }
     }, [user, post?.votes]);
+
+    useEffect(() => {
+        async function checkFollow() {
+            if (!user || !post) return;
+            try {
+                const { data } = await supabase
+                    .from('follows')
+                    .select('*')
+                    .eq('follower_id', user.id)
+                    .eq('following_id', post.user_id)
+                    .single();
+                if (data) setIsFollowing(true);
+            } catch (e) { }
+        }
+        checkFollow();
+    }, [user, post]);
 
     useEffect(() => {
         async function fetchData() {
@@ -261,6 +280,28 @@ date: ${new Date(post.created_at).toISOString()}
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+    };
+
+    const handleFollow = async () => {
+        if (!user) return alert("Inicia sesión para seguir");
+        if (user.id === post?.user_id) return;
+
+        setFollowLoading(true);
+        try {
+            const token = await authService.getToken();
+            const method = isFollowing ? 'DELETE' : 'POST';
+            const res = await fetch(`/api/users/${post!.user_id}/follow`, {
+                method,
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                setIsFollowing(!isFollowing);
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setFollowLoading(false);
+        }
     };
 
     const handleComment = async (parentId: string | null = null, contentOverride: string | null = null) => {
@@ -472,15 +513,31 @@ date: ${new Date(post.created_at).toISOString()}
                         {/* Mobile Voting & Meta */}
                         <div className="flex items-center justify-between sm:justify-start sm:gap-8 gap-4 px-1">
                             <div className="flex items-center gap-3 text-sm">
-                                <div className="h-10 w-10 rounded-full overflow-hidden bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-sm font-black">
+                                <Link
+                                    href={`/profile/${post.profiles?.username}`}
+                                    className="h-10 w-10 rounded-full overflow-hidden bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-sm font-black hover:scale-105 transition-transform"
+                                >
                                     {post.profiles?.avatar_url ? (
                                         <img src={post.profiles.avatar_url} alt={post.profiles.username} className="h-full w-full object-cover" />
                                     ) : (
                                         post.profiles?.username?.[0]?.toUpperCase() || "U"
                                     )}
-                                </div>
+                                </Link>
                                 <div className="flex flex-col">
-                                    <span className="font-bold text-zinc-900 dark:text-zinc-100 leading-tight">{post.profiles?.username}</span>
+                                    <div className="flex items-center gap-2">
+                                        <Link href={`/profile/${post.profiles?.username}`} className="font-bold text-zinc-900 dark:text-zinc-100 leading-tight hover:underline">
+                                            {post.profiles?.username}
+                                        </Link>
+                                        {user && user.id !== post.user_id && (
+                                            <button
+                                                onClick={handleFollow}
+                                                disabled={followLoading}
+                                                className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border transition-colors flex items-center gap-1 ${isFollowing ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300' : 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50'}`}
+                                            >
+                                                {isFollowing ? <><UserCheck size={12} /> Siguiendo</> : <><UserPlus size={12} /> Seguir</>}
+                                            </button>
+                                        )}
+                                    </div>
                                     <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                                         <span>{new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</span>
                                         <span>•</span>
@@ -545,13 +602,13 @@ date: ${new Date(post.created_at).toISOString()}
 
                             {/* Comment Input */}
                             <div className="mt-8 flex flex-col gap-3">
-                                <textarea
+                                <MentionTextarea
                                     placeholder={user ? "Añade un comentario..." : "Inicia sesión para comentar"}
                                     disabled={!user || submittingComment}
                                     value={commentContent}
-                                    onChange={(e) => setCommentContent(e.target.value)}
+                                    onChange={(val) => setCommentContent(val)}
                                     className="w-full min-h-[100px] p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all resize-none text-sm disabled:opacity-50"
-                                ></textarea>
+                                />
                                 <button
                                     onClick={() => handleComment()}
                                     disabled={!user || submittingComment || !commentContent.trim()}
