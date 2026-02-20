@@ -3,14 +3,21 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { authService, User } from "@/lib/auth";
-import { LogOut, User as UserIcon, Plus, Bell, MessageSquare, ArrowBigUp, Trash2 } from "lucide-react";
+import { LogOut, User as UserIcon, Plus, Bell, MessageSquare, ArrowBigUp, Trash2, Search } from "lucide-react";
 import { Notification } from "@/lib/types";
+import { supabase } from "@/lib/supabase/client";
 
 export default function Navbar() {
     const [user, setUser] = useState<User | null>(null);
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [showNotifications, setShowNotifications] = useState(false);
     const unreadCount = notifications.filter(n => !n.is_read).length;
+
+    // User Search states
+    const [showUserSearch, setShowUserSearch] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [searchResults, setSearchResults] = useState<any[]>([]);
+    const [searchType, setSearchType] = useState<'users' | 'posts'>('users');
 
     const fetchNotifications = async () => {
         const token = await authService.getToken();
@@ -75,6 +82,34 @@ export default function Navbar() {
         };
     }, [user?.id]);
 
+    useEffect(() => {
+        if (!searchQuery.trim()) {
+            setSearchResults([]);
+            return;
+        }
+
+        const fetchResults = async () => {
+            if (searchType === 'users') {
+                const { data } = await supabase
+                    .from('profiles')
+                    .select('username, avatar_url')
+                    .ilike('username', `%${searchQuery}%`)
+                    .limit(5);
+                setSearchResults(data || []);
+            } else {
+                const { data } = await supabase
+                    .from('posts')
+                    .select('id, title, slug')
+                    .ilike('title', `%${searchQuery}%`)
+                    .limit(5);
+                setSearchResults(data || []);
+            }
+        };
+
+        const debounce = setTimeout(fetchResults, 300);
+        return () => clearTimeout(debounce);
+    }, [searchQuery, searchType]);
+
     const handleLogout = async () => {
         await authService.logout();
         window.dispatchEvent(new Event("auth-change"));
@@ -101,10 +136,84 @@ export default function Navbar() {
                             >
                                 <Plus size={14} /> NUEVA PUBLICACIÓN
                             </Link>
+                            {/* Search Dropdown */}
+                            <div className="relative">
+                                <button
+                                    onClick={() => {
+                                        setShowUserSearch(!showUserSearch);
+                                        setShowNotifications(false);
+                                    }}
+                                    className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-all text-zinc-500"
+                                >
+                                    <Search size={20} />
+                                </button>
+
+                                {showUserSearch && (
+                                    <div className="absolute right-0 mt-4 w-72 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200 p-2">
+                                        <div className="mb-2 p-2 pb-0 flex flex-col gap-2">
+                                            <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg">
+                                                <button
+                                                    onClick={() => { setSearchType('users'); setSearchResults([]); }}
+                                                    className={`flex-1 text-[10px] font-bold uppercase tracking-widest py-1.5 rounded-md transition-all ${searchType === 'users' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                                                >
+                                                    Usuarios
+                                                </button>
+                                                <button
+                                                    onClick={() => { setSearchType('posts'); setSearchResults([]); }}
+                                                    className={`flex-1 text-[10px] font-bold uppercase tracking-widest py-1.5 rounded-md transition-all ${searchType === 'posts' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                                                >
+                                                    Posts
+                                                </button>
+                                            </div>
+                                            <input
+                                                autoFocus
+                                                type="text"
+                                                placeholder={searchType === 'users' ? "Buscar usuarios..." : "Buscar posts..."}
+                                                value={searchQuery}
+                                                onChange={(e) => setSearchQuery(e.target.value)}
+                                                className="w-full bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all"
+                                            />
+                                        </div>
+                                        <div className="flex flex-col gap-1 max-h-60 overflow-y-auto px-2 pb-2">
+                                            {searchResults.length > 0 ? (
+                                                searchResults.map(s => (
+                                                    <Link
+                                                        key={s.id || s.username}
+                                                        href={searchType === 'users' ? `/profile/${s.username}` : `/post/${s.slug || s.id}`}
+                                                        onClick={() => setShowUserSearch(false)}
+                                                        className="flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                                                    >
+                                                        {searchType === 'users' ? (
+                                                            <>
+                                                                <div className="h-8 w-8 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden flex-shrink-0 flex items-center justify-center text-[10px] font-bold">
+                                                                    {s.avatar_url ? <img src={s.avatar_url} className="h-full w-full object-cover" /> : s.username[0].toUpperCase()}
+                                                                </div>
+                                                                <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">{s.username}</span>
+                                                            </>
+                                                        ) : (
+                                                            <div className="flex flex-col gap-1 w-full min-w-0">
+                                                                <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100 truncate">{s.title}</span>
+                                                            </div>
+                                                        )}
+                                                    </Link>
+                                                ))
+                                            ) : searchQuery.trim() ? (
+                                                <p className="text-xs text-zinc-500 text-center py-4">No se encontraron resultados.</p>
+                                            ) : (
+                                                <p className="text-xs text-zinc-500 text-center py-4">Escribe para buscar...</p>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
                             {/* Notifications Bell */}
                             <div className="relative">
                                 <button
-                                    onClick={() => setShowNotifications(!showNotifications)}
+                                    onClick={() => {
+                                        setShowNotifications(!showNotifications);
+                                        setShowUserSearch(false);
+                                    }}
                                     className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-all text-zinc-500 relative"
                                 >
                                     <Bell size={20} className={unreadCount > 0 ? "animate-pulse" : ""} />

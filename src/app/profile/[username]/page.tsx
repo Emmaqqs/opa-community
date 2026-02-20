@@ -2,9 +2,10 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { Calendar, FileText, Users } from "lucide-react";
+import { Calendar, FileText, Users, UserPlus, UserCheck } from "lucide-react";
 import { Post, Profile } from "@/lib/types";
 import { supabase } from "@/lib/supabase/client";
+import { authService, User } from "@/lib/auth";
 import PostCard from "@/app/components/PostCard";
 import { notFound } from "next/navigation";
 
@@ -24,6 +25,11 @@ export default function UserProfilePage({ params }: PageProps) {
     const [followingList, setFollowingList] = useState<Profile[]>([]);
     const [showFollowersModal, setShowFollowersModal] = useState(false);
     const [showFollowingModal, setShowFollowingModal] = useState(false);
+
+    // Auth & Follow States
+    const [user, setUser] = useState<User | null>(null);
+    const [isFollowing, setIsFollowing] = useState(false);
+    const [followLoading, setFollowLoading] = useState(false);
 
     useEffect(() => {
         async function fetchProfileData() {
@@ -60,6 +66,20 @@ export default function UserProfilePage({ params }: PageProps) {
                     .eq('follower_id', profileData.id);
                 setFollowingList(followingData?.map(f => f.following as unknown as Profile) || []);
 
+                // Get user and check if following
+                const currentUser = await authService.getUser();
+                setUser(currentUser);
+
+                if (currentUser && currentUser.id !== profileData.id) {
+                    const { data: followData } = await supabase
+                        .from('follows')
+                        .select('id')
+                        .eq('follower_id', currentUser.id)
+                        .eq('following_id', profileData.id)
+                        .single();
+                    setIsFollowing(!!followData);
+                }
+
             } catch (err) {
                 console.error(err);
             } finally {
@@ -81,6 +101,34 @@ export default function UserProfilePage({ params }: PageProps) {
     }
 
     if (!profile) return null;
+
+    const handleFollow = async () => {
+        if (!user || !profile) return;
+        setFollowLoading(true);
+        try {
+            const token = await authService.getToken();
+            const res = await fetch(`/api/users/${profile.id}/follow`, {
+                method: isFollowing ? 'DELETE' : 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (res.ok) {
+                setIsFollowing(!isFollowing);
+                // Refetch followers to keep list up to date
+                const { data: followersData } = await supabase
+                    .from('follows')
+                    .select('follower:profiles!follower_id(*)')
+                    .eq('following_id', profile.id);
+                setFollowersList(followersData?.map(f => f.follower as unknown as Profile) || []);
+            }
+        } catch (error) {
+            console.error("Error toggling follow:", error);
+        } finally {
+            setFollowLoading(false);
+        }
+    };
 
     return (
         <div className="flex flex-col gap-10 animate-in fade-in duration-500">
@@ -133,6 +181,31 @@ export default function UserProfilePage({ params }: PageProps) {
                                 <span className="text-sm font-bold">{followingList.length} Siguiendo</span>
                             </button>
                         </div>
+
+                        {user && user.id !== profile.id && (
+                            <button
+                                onClick={handleFollow}
+                                disabled={followLoading}
+                                className={`mt-2 flex items-center justify-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all shadow-sm w-fit ${isFollowing
+                                    ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                                    : "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90"
+                                    }`}
+                            >
+                                {followLoading ? (
+                                    <span className="animate-pulse">Por favor espera...</span>
+                                ) : isFollowing ? (
+                                    <>
+                                        <UserCheck size={18} />
+                                        <span>Siguiendo</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <UserPlus size={18} />
+                                        <span>Seguir</span>
+                                    </>
+                                )}
+                            </button>
+                        )}
                     </div>
                 </div>
             </section>

@@ -33,6 +33,10 @@ export async function generateMetadata(
 
     // Clean up markdown characters for a clean description text
     const excerpt = post.content ? post.content.slice(0, 160).replace(/[#*`_\]\[]/g, '').trim() + '...' : 'Publicación técnica en OPA.';
+    const authorName = (post.profiles as any)?.username || 'Autor';
+
+    // Generar la URL para la imagen OG
+    const ogImageUrl = `/api/og?title=${encodeURIComponent(post.title)}&author=${encodeURIComponent(authorName)}`;
 
     return {
         title: `${post.title} | OPA`,
@@ -41,12 +45,21 @@ export async function generateMetadata(
             title: post.title,
             description: excerpt,
             type: 'article',
-            authors: [(post.profiles as any)?.username || 'Autor'],
+            authors: [authorName],
+            images: [
+                {
+                    url: ogImageUrl,
+                    width: 1200,
+                    height: 630,
+                    alt: post.title,
+                }
+            ]
         },
         twitter: {
             card: 'summary_large_image',
             title: post.title,
             description: excerpt,
+            images: [ogImageUrl],
         }
     }
 }
