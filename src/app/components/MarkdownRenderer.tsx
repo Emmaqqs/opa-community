@@ -166,8 +166,8 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
                                 );
                             }
 
-                            // TikTok
-                            const tiktokMatch = href.match(/tiktok\.com\/.*\/video\/(\d+)/);
+                            // TikTok (Admite links largos, urls acortadas tipo vt/vm.tiktok.com)
+                            const tiktokMatch = href.match(/tiktok\.com\/(?:.*\/video\/|@[\w.-]+\/video\/)?(\d+)/) || href.match(/(?:vt|vm)\.tiktok\.com\/(\w+)/);
                             if (tiktokMatch) {
                                 return (
                                     <span className="block w-full flex justify-center my-6">
