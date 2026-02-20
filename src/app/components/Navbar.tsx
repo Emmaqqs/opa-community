@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { authService, User } from "@/lib/auth";
-import { LogOut, User as UserIcon, Plus, Bell, MessageSquare, ArrowBigUp } from "lucide-react";
+import { LogOut, User as UserIcon, Plus, Bell, MessageSquare, ArrowBigUp, Trash2 } from "lucide-react";
 import { Notification } from "@/lib/types";
 
 export default function Navbar() {
@@ -24,6 +24,40 @@ export default function Navbar() {
         } catch (err) {
             console.error(err);
         }
+    };
+
+    const handleDeleteNotification = async (e: React.MouseEvent, id: string) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const token = await authService.getToken();
+        if (!token) return;
+        try {
+            await fetch("/api/notifications", {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({ id })
+            });
+            fetchNotifications();
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    const handleMarkAsRead = async (n: Notification) => {
+        if (n.is_read) return;
+        const token = await authService.getToken();
+        await fetch("/api/notifications", {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify({ id: n.id, is_read: true })
+        });
+        fetchNotifications();
     };
 
     useEffect(() => {
@@ -90,47 +124,47 @@ export default function Navbar() {
                                         <div className="flex flex-col">
                                             {notifications.length > 0 ? (
                                                 notifications.map(n => (
-                                                    <Link
-                                                        key={n.id}
-                                                        href={`/post/${n.post?.slug}`}
-                                                        onClick={async () => {
-                                                            setShowNotifications(false);
-                                                            if (!n.is_read) {
-                                                                const token = await authService.getToken();
-                                                                await fetch("/api/notifications", {
-                                                                    method: "PATCH",
-                                                                    headers: {
-                                                                        "Content-Type": "application/json",
-                                                                        "Authorization": `Bearer ${token}`
-                                                                    },
-                                                                    body: JSON.stringify({ id: n.id, is_read: true })
-                                                                });
-                                                                fetchNotifications();
-                                                            }
-                                                        }}
-                                                        className={`p-4 flex gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors border-b border-zinc-50 dark:border-zinc-800/50 last:border-0 ${!n.is_read ? "bg-zinc-50/50 dark:bg-zinc-800/20" : ""}`}
-                                                    >
-                                                        <div className="h-8 w-8 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex-shrink-0">
-                                                            {n.actor?.avatar_url ? (
-                                                                <img src={n.actor.avatar_url} alt={n.actor.username} className="h-full w-full object-cover" />
-                                                            ) : (
-                                                                <div className="h-full w-full flex items-center justify-center text-[10px] font-bold">
-                                                                    {n.actor?.username?.[0]?.toUpperCase()}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                        <div className="flex flex-col gap-1">
-                                                            <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                                                                <span className="font-bold text-zinc-900 dark:text-white">{n.actor?.username}</span>
-                                                                {n.type === 'comment' ? " comentó en tu publicación: " : " le dio upvote a: "}
-                                                                <span className="font-bold underline">"{n.post?.title}"</span>
-                                                            </p>
-                                                            <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                                                                {n.type === 'comment' ? <MessageSquare size={10} /> : <ArrowBigUp size={10} className="text-orange-500" />}
-                                                                {new Date(n.created_at).toLocaleDateString()}
-                                                            </span>
-                                                        </div>
-                                                    </Link>
+                                                    <div key={n.id} className="relative group/notif">
+                                                        <Link
+                                                            href={`/post/${n.post?.slug}`}
+                                                            onClick={() => {
+                                                                setShowNotifications(false);
+                                                                handleMarkAsRead(n);
+                                                            }}
+                                                            className={`p-4 pr-12 flex gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors border-b border-zinc-50 dark:border-zinc-800/50 last:border-0 ${!n.is_read ? "bg-zinc-50/50 dark:bg-zinc-800/20" : ""}`}
+                                                        >
+                                                            <div className="h-8 w-8 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex-shrink-0 relative">
+                                                                {n.actor?.avatar_url ? (
+                                                                    <img src={n.actor.avatar_url} alt={n.actor.username} className="h-full w-full object-cover" />
+                                                                ) : (
+                                                                    <div className="h-full w-full flex items-center justify-center text-[10px] font-bold">
+                                                                        {n.actor?.username?.[0]?.toUpperCase()}
+                                                                    </div>
+                                                                )}
+                                                                {!n.is_read && (
+                                                                    <div className="absolute -top-0.5 -right-0.5 h-3 w-3 bg-blue-500 rounded-full border-2 border-white dark:border-zinc-900" />
+                                                                )}
+                                                            </div>
+                                                            <div className="flex flex-col gap-1">
+                                                                <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                                                                    <span className="font-bold text-zinc-900 dark:text-white">{n.actor?.username}</span>
+                                                                    {n.type === 'comment' ? " comentó en tu publicación: " : " le dio upvote a: "}
+                                                                    <span className="font-bold underline">"{n.post?.title}"</span>
+                                                                </p>
+                                                                <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                                                                    {n.type === 'comment' ? <MessageSquare size={10} /> : <ArrowBigUp size={10} className="text-orange-500" />}
+                                                                    {new Date(n.created_at).toLocaleDateString()}
+                                                                </span>
+                                                            </div>
+                                                        </Link>
+                                                        <button
+                                                            onClick={(e) => handleDeleteNotification(e, n.id)}
+                                                            className="absolute right-4 top-1/2 -translate-y-1/2 p-2 text-zinc-400 hover:text-red-500 opacity-0 group-hover/notif:opacity-100 transition-all hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg"
+                                                            title="Eliminar notificación"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
                                                 ))
                                             ) : (
                                                 <div className="p-8 text-center text-zinc-400 text-xs italic">

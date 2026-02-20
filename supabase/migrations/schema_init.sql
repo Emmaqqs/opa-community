@@ -94,8 +94,9 @@ create policy "Authenticated users can insert categories" on categories for inse
 
 -- Posts are viewable by everyone (if not deleted)
 create policy "Posts are viewable by everyone" on posts for select using (not is_deleted);
+create policy "Users can view own posts always" on posts for select using (auth.uid() = user_id);
 create policy "Users can insert posts" on posts for insert with check (auth.uid() = user_id);
-create policy "Users can update own posts" on posts for update using (auth.uid() = user_id);
+create policy "Users can update own posts" on posts for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- Post Categories
 create policy "Post categories viewable by everyone" on post_categories for select using (true);
@@ -105,7 +106,9 @@ create policy "Users can assign categories to own posts" on post_categories for 
 
 -- Comments
 create policy "Comments viewable by everyone" on comments for select using (not is_deleted);
+create policy "Users can view own comments always" on comments for select using (auth.uid() = user_id);
 create policy "Users can insert comments" on comments for insert with check (auth.uid() = user_id);
+create policy "Users can update own comments" on comments for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- Bookmarks (Private)
 create policy "Users can view own bookmarks" on bookmarks for select using (auth.uid() = user_id);
@@ -152,10 +155,6 @@ $$ language plpgsql;
 
 create trigger on_posts_updated
   before update on public.posts
-  for each row execute procedure public.handle_updated_at();
-
-create trigger on_comments_updated
-  before update on public.comments
   for each row execute procedure public.handle_updated_at();
 
 -- Trigger para Lógica de Votos (score cache)
@@ -225,6 +224,10 @@ create policy "Users can view their own notifications"
 
 create policy "Users can update their own notifications (mark as read)"
   on public.notifications for update
+  using (auth.uid() = user_id);
+
+create policy "Users can delete their own notifications"
+  on public.notifications for delete
   using (auth.uid() = user_id);
 
 -- Trigger para notificar comentarios
