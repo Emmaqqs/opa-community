@@ -6,6 +6,8 @@ import PostCard from "./components/PostCard";
 import { Post, Category } from "@/lib/types";
 import { LayoutList, Grid2X2, Flame, Clock, Users } from "lucide-react";
 import { authService } from "@/lib/auth";
+import { supabase } from "@/lib/supabase/client";
+import Link from "next/link";
 
 function HomeContent() {
   const searchParams = useSearchParams();
@@ -13,11 +15,13 @@ function HomeContent() {
   const categoryParam = searchParams.get("category");
 
   const [posts, setPosts] = useState<Post[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [searchType, setSearchType] = useState<'posts' | 'users'>('posts');
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
@@ -78,10 +82,25 @@ function HomeContent() {
           params.append("sort", sortMode);
         }
 
-        const res = await fetch(`/api/posts?${params.toString()}`);
-        const data = await res.json();
-        setPosts(data);
-        setHasMore(data.length === 10);
+        if (searchType === 'users') {
+          if (!debouncedSearch) {
+            setUsers([]);
+            setHasMore(false);
+          } else {
+            const { data } = await supabase
+              .from('profiles')
+              .select('*')
+              .ilike('username', `%${debouncedSearch}%`)
+              .range(page * 10, (page + 1) * 10 - 1);
+            setUsers(data || []);
+            setHasMore(data?.length === 10);
+          }
+        } else {
+          const res = await fetch(`/api/posts?${params.toString()}`);
+          const data = await res.json();
+          setPosts(data);
+          setHasMore(data.length === 10);
+        }
       } catch (error) {
         console.error("Error fetching data:", error);
       } finally {
@@ -89,7 +108,7 @@ function HomeContent() {
       }
     }
     fetchData();
-  }, [debouncedSearch, selectedCategory, sortMode, currentUser]);
+  }, [debouncedSearch, selectedCategory, sortMode, currentUser, searchType]);
 
   const handleLoadMore = async () => {
     if (loadingMore) return;
@@ -110,15 +129,31 @@ function HomeContent() {
         params.append("sort", sortMode === 'following' ? 'hot' : sortMode);
       }
 
-      const res = await fetch(`/api/posts?${params.toString()}`);
-      const data = await res.json();
+      if (searchType === 'users') {
+        const { data } = await supabase
+          .from('profiles')
+          .select('*')
+          .ilike('username', `%${debouncedSearch}%`)
+          .range(nextPage * 10, (nextPage + 1) * 10 - 1);
 
-      if (data.length > 0) {
-        setPosts(prev => [...prev, ...data]);
-        setPage(nextPage);
-        setHasMore(data.length === 10);
+        if (data && data.length > 0) {
+          setUsers(prev => [...prev, ...data]);
+          setPage(nextPage);
+          setHasMore(data.length === 10);
+        } else {
+          setHasMore(false);
+        }
       } else {
-        setHasMore(false);
+        const res = await fetch(`/api/posts?${params.toString()}`);
+        const data = await res.json();
+
+        if (data.length > 0) {
+          setPosts(prev => [...prev, ...data]);
+          setPage(nextPage);
+          setHasMore(data.length === 10);
+        } else {
+          setHasMore(false);
+        }
       }
     } catch (err) {
       console.error(err);
@@ -168,74 +203,92 @@ function HomeContent() {
         </p>
 
         <div className="relative mt-2">
-          <input
-            type="text"
-            placeholder="Buscar publicaciones..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-11 px-4 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all text-sm"
-          />
-          {search && (
+          <div className="flex items-center gap-1 mb-3 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg w-fit">
             <button
-              onClick={() => setSearch("")}
-              className="absolute right-3 top-2.5 text-zinc-400 hover:text-zinc-600"
+              onClick={() => { setSearchType('posts'); setPage(0); }}
+              className={`px-6 text-xs font-bold uppercase tracking-widest py-2 rounded-md transition-all ${searchType === 'posts' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
             >
-              ✕
+              Posts
             </button>
-          )}
-        </div>
-
-        {/* Filters and Toggles Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2">
-          {/* Categories */}
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide flex-1">
             <button
-              onClick={() => handleCategoryChange("Todos")}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === "Todos"
-                ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-                : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
-                }`}
+              onClick={() => { setSearchType('users'); setPage(0); }}
+              className={`px-6 text-xs font-bold uppercase tracking-widest py-2 rounded-md transition-all ${searchType === 'users' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
             >
-              Todos
+              Usuarios
             </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => handleCategoryChange(cat.name)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === cat.name
-                  ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-                  : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
-                  }`}
-              >
-                {cat.name}
-              </button>
-            ))}
           </div>
-
-          {/* Sort Toggles */}
-          <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-1 rounded-full whitespace-nowrap self-start sm:self-auto shrink-0">
-            <button
-              onClick={() => setSortMode('hot')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'hot' ? 'bg-white dark:bg-zinc-800 text-orange-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
-            >
-              <Flame size={14} /> Hot
-            </button>
-            <button
-              onClick={() => setSortMode('new')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'new' ? 'bg-white dark:bg-zinc-800 text-blue-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
-            >
-              <Clock size={14} /> Nuevos
-            </button>
-            {currentUser && (
+          <div className="relative">
+            <input
+              type="text"
+              placeholder={searchType === 'posts' ? "Buscar publicaciones..." : "Buscar usuarios..."}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full h-11 px-4 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all text-sm"
+            />
+            {search && (
               <button
-                onClick={() => setSortMode('following')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'following' ? 'bg-white dark:bg-zinc-800 text-emerald-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+                onClick={() => setSearch("")}
+                className="absolute right-3 top-2.5 text-zinc-400 hover:text-zinc-600"
               >
-                <Users size={14} /> Siguiendo
+                ✕
               </button>
             )}
           </div>
         </div>
+
+        {/* Filters and Toggles Row - Only show for posts */}
+        {searchType === 'posts' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2">
+            {/* Categories */}
+            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide flex-1">
+              <button
+                onClick={() => handleCategoryChange("Todos")}
+                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === "Todos"
+                  ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                  : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+                  }`}
+              >
+                Todos
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => handleCategoryChange(cat.name)}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === cat.name
+                    ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                    : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+                    }`}
+                >
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+
+            {/* Sort Toggles */}
+            <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-1 rounded-full whitespace-nowrap self-start sm:self-auto shrink-0">
+              <button
+                onClick={() => setSortMode('hot')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'hot' ? 'bg-white dark:bg-zinc-800 text-orange-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+              >
+                <Flame size={14} /> Hot
+              </button>
+              <button
+                onClick={() => setSortMode('new')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'new' ? 'bg-white dark:bg-zinc-800 text-blue-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+              >
+                <Clock size={14} /> Nuevos
+              </button>
+              {currentUser && (
+                <button
+                  onClick={() => setSortMode('following')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'following' ? 'bg-white dark:bg-zinc-800 text-emerald-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+                >
+                  <Users size={14} /> Siguiendo
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Posts List */}
@@ -248,15 +301,34 @@ function HomeContent() {
           [1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="h-64 w-full animate-pulse bg-zinc-100 dark:bg-zinc-900 rounded-xl" />
           ))
+        ) : searchType === 'users' ? (
+          users.length > 0 ? (
+            users.map(u => (
+              <Link key={u.id} href={`/profile/${u.username}`} className="flex items-center gap-4 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors shadow-sm">
+                <div className="h-16 w-16 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-xl font-bold border border-zinc-300 dark:border-zinc-700">
+                  {u.avatar_url ? <img src={u.avatar_url} className="h-full w-full object-cover" /> : u.username[0].toUpperCase()}
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-bold text-lg">{u.username}</span>
+                  <span className="text-zinc-500 text-sm">Miembro desde {new Date(u.created_at).toLocaleDateString()}</span>
+                </div>
+              </Link>
+            ))
+          ) : (
+            <div className="col-span-1 md:col-span-2 xl:col-span-3 py-20 flex flex-col items-center justify-center text-center gap-4 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl">
+              <Users size={32} className="text-zinc-300 dark:text-zinc-700" />
+              <div>
+                <p className="font-bold text-lg text-zinc-900 dark:text-white">Agrega un parámetro de búsqueda</p>
+                <p className="text-zinc-500 text-sm mt-1">Escribe arriba para encontrar usuarios en la plataforma.</p>
+              </div>
+            </div>
+          )
         ) : filteredPosts.length > 0 ? (
           filteredPosts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-            />
+            <PostCard key={post.id} post={post} />
           ))
         ) : (
-          <div className="col-span-full text-center py-20 border border-dashed rounded-xl border-zinc-300 dark:border-zinc-700">
+          <div className="col-span-1 md:col-span-2 xl:col-span-3 py-20 flex flex-col items-center justify-center text-center gap-4 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl">
             <p className="text-zinc-500">No se encontraron publicaciones que coincidan con tu búsqueda.</p>
           </div>
         )}
