@@ -132,9 +132,10 @@ export default function Navbar() {
                         <>
                             <Link
                                 href="/create"
-                                className="hidden sm:flex items-center gap-2 px-4 py-2 bg-black dark:bg-white text-white dark:text-black rounded-xl text-xs font-black hover:opacity-90 transition-all shadow-lg shadow-zinc-500/10 active:scale-95"
+                                className="flex items-center justify-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 h-10 min-w-10 bg-black dark:bg-white text-white dark:text-black rounded-full sm:rounded-xl text-xs font-black hover:opacity-90 transition-all shadow-lg shadow-zinc-500/10 active:scale-95"
+                                title="Nueva Publicación"
                             >
-                                <Plus size={14} /> NUEVA PUBLICACIÓN
+                                <Plus size={16} /> <span className="hidden sm:inline">NUEVA PUBLICACIÓN</span>
                             </Link>
                             {/* Search Dropdown */}
                             <div className="relative">

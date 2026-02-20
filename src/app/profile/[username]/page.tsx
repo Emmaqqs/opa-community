@@ -76,7 +76,7 @@ export default function UserProfilePage({ params }: PageProps) {
                         .select('id')
                         .eq('follower_id', currentUser.id)
                         .eq('following_id', profileData.id)
-                        .single();
+                        .maybeSingle();
                     setIsFollowing(!!followData);
                 }
 

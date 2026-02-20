@@ -6,6 +6,8 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import CopyButton from "./CopyButton";
 import DOMPurify from "isomorphic-dompurify";
+import { authService } from "@/lib/auth";
+import TikTokEmbed from "./TikTokEmbed";
 import { visit } from "unist-util-visit";
 
 interface MarkdownRendererProps {
@@ -169,17 +171,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
                             // TikTok (Admite links largos, urls acortadas tipo vt/vm.tiktok.com)
                             const tiktokMatch = href.match(/tiktok\.com\/(?:.*\/video\/|@[\w.-]+\/video\/)?(\d+)/) || href.match(/(?:vt|vm)\.tiktok\.com\/(\w+)/);
                             if (tiktokMatch) {
-                                return (
-                                    <span className="block w-full flex justify-center my-6">
-                                        <iframe
-                                            src={`https://www.tiktok.com/embed/v2/${tiktokMatch[1]}`}
-                                            style={{ width: '100%', maxWidth: '325px', height: '580px' }}
-                                            frameBorder="0"
-                                            allow="fullscreen"
-                                            className="rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800"
-                                        ></iframe>
-                                    </span>
-                                );
+                                return <TikTokEmbed url={href} />
                             }
 
                             // Native Video (.mp4, .webm, .ogg)
