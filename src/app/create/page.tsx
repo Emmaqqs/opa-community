@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Category } from "@/lib/types";
+import MarkdownRenderer from "@/app/components/MarkdownRenderer";
+import { Eye, Edit3 } from "lucide-react";
 
 export default function CreatePostPage() {
     const router = useRouter();
@@ -13,6 +15,13 @@ export default function CreatePostPage() {
     const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
+
+    // New Category State
+    const [isAddingCategory, setIsAddingCategory] = useState(false);
+    const [newCategoryName, setNewCategoryName] = useState("");
+
+    // Preview State
+    const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
 
     useEffect(() => {
         async function fetchCategories() {
@@ -46,6 +55,22 @@ export default function CreatePostPage() {
         setSelectedCategories((prev) =>
             prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
         );
+    };
+
+    const handleAddCategory = () => {
+        if (!newCategoryName.trim()) return;
+
+        const newCat: Category = {
+            id: Math.floor(Math.random() * 1000) + 10, // Mock ID
+            name: newCategoryName.trim(),
+            parent_id: null,
+            created_at: new Date().toISOString()
+        };
+
+        setCategories([...categories, newCat]);
+        setSelectedCategories([...selectedCategories, newCat.id]);
+        setNewCategoryName("");
+        setIsAddingCategory(false);
     };
 
     if (isSuccess) {
@@ -89,7 +114,7 @@ export default function CreatePostPage() {
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="Ej: Cómo configurar Docker para Node.js"
-                        className="w-full h-14 px-0 text-xl font-bold bg-transparent border-b border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-500 dark:focus:border-zinc-400 transition-all placeholder:text-zinc-300 dark:placeholder:text-zinc-700"
+                        className="w-full h-14 px-0 text-3xl font-bold bg-transparent border-b border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-500 dark:focus:border-zinc-400 transition-all placeholder:text-zinc-200 dark:placeholder:text-zinc-800"
                     />
                 </div>
 
@@ -98,7 +123,7 @@ export default function CreatePostPage() {
                     <span className="text-sm font-bold uppercase tracking-wider text-zinc-500">
                         Categorías <span className="text-red-500">*</span>
                     </span>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 items-center">
                         {categories.map((cat) => (
                             <button
                                 key={cat.id}
@@ -112,26 +137,101 @@ export default function CreatePostPage() {
                                 {cat.name}
                             </button>
                         ))}
+
+                        {isAddingCategory ? (
+                            <div className="flex items-center gap-2 animate-in slide-in-from-left-2 duration-300">
+                                <input
+                                    type="text"
+                                    autoFocus
+                                    placeholder="Nueva categoría..."
+                                    value={newCategoryName}
+                                    onChange={(e) => setNewCategoryName(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleAddCategory();
+                                        } else if (e.key === 'Escape') {
+                                            setIsAddingCategory(false);
+                                        }
+                                    }}
+                                    className="px-4 py-2 rounded-full text-xs font-bold border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-400 w-40"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={handleAddCategory}
+                                    className="p-2 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-80 transition-opacity"
+                                >
+                                    <span className="sr-only">Añadir</span>
+                                    ✓
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsAddingCategory(false)}
+                                    className="p-2 rounded-full border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
+                                >
+                                    <span className="sr-only">Cancelar</span>
+                                    ✕
+                                </button>
+                            </div>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setIsAddingCategory(true)}
+                                className="px-4 py-2 rounded-full text-xs font-bold border border-dashed border-zinc-300 dark:border-zinc-700 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+                            >
+                                + Nueva Categoría
+                            </button>
+                        )}
                     </div>
                 </div>
 
-                {/* Content Editor */}
-                <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between mb-1">
+                {/* Content Editor with Tabs */}
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2">
                         <span className="text-sm font-bold uppercase tracking-wider text-zinc-500">
                             Contenido (Markdown) <span className="text-red-500">*</span>
                         </span>
-                        <span className="text-xs text-zinc-400">
-                            Soporta sintaxis Markdown completa
-                        </span>
+                        <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 rounded-lg">
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('edit')}
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'edit' ? "bg-white dark:bg-zinc-800 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                            >
+                                <Edit3 size={14} />
+                                Editor
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('preview')}
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'preview' ? "bg-white dark:bg-zinc-800 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                            >
+                                <Eye size={14} />
+                                Vista Previa
+                            </button>
+                        </div>
                     </div>
-                    <textarea
-                        required
-                        value={content}
-                        onChange={(e) => setContent(e.target.value)}
-                        placeholder="Describe tu solución técnica aquí..."
-                        className="w-full min-h-[400px] p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all font-mono text-sm leading-relaxed"
-                    ></textarea>
+
+                    <div className="min-h-[400px]">
+                        {viewMode === 'edit' ? (
+                            <textarea
+                                required
+                                value={content}
+                                onChange={(e) => setContent(e.target.value)}
+                                placeholder="Describe tu solución técnica aquí..."
+                                className="w-full min-h-[400px] p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all font-mono text-sm leading-relaxed"
+                            ></textarea>
+                        ) : (
+                            <div className="p-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black min-h-[400px]">
+                                {content.trim() ? (
+                                    <MarkdownRenderer content={content} />
+                                ) : (
+                                    <div className="flex items-center justify-center h-full text-zinc-400 italic py-20">
+                                        Nada que mostrar todavía... empieza a escribir en el editor.
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
 
                 {/* Submit */}

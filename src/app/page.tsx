@@ -72,8 +72,8 @@ export default function Home() {
           <button
             onClick={() => setSelectedCategory("Todos")}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === "Todos"
-                ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-                : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+              ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+              : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
               }`}
           >
             Todos
@@ -83,8 +83,8 @@ export default function Home() {
               key={cat.id}
               onClick={() => setSelectedCategory(cat.name)}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === cat.name
-                  ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-                  : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+                ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
                 }`}
             >
               {cat.name}
@@ -104,12 +104,7 @@ export default function Home() {
           filteredPosts.map((post) => (
             <PostCard
               key={post.id}
-              id={post.id}
-              title={post.title}
-              author={post.profiles?.username || "Anónimo"}
-              date={new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
-              categories={post.categories?.map(c => c.name) || []}
-              preview={post.content.substring(0, 160) + "..."}
+              post={post}
             />
           ))
         ) : (

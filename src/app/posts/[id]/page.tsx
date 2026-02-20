@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Post, Comment } from "@/lib/types";
+import MarkdownRenderer from "@/app/components/MarkdownRenderer";
+import Breadcrumbs from "@/app/components/Breadcrumbs";
 
 export default function PostPage() {
     const params = useParams();
@@ -33,7 +35,7 @@ export default function PostPage() {
     if (loading) {
         return (
             <div className="flex flex-col gap-8 animate-pulse">
-                <div className="h-4 w-24 bg-zinc-100 dark:bg-zinc-900 rounded" />
+                <div className="h-4 w-48 bg-zinc-100 dark:bg-zinc-900 rounded" />
                 <div className="h-10 w-3/4 bg-zinc-100 dark:bg-zinc-900 rounded" />
                 <div className="h-4 w-1/4 bg-zinc-100 dark:bg-zinc-900 rounded" />
                 <div className="h-64 w-full bg-zinc-100 dark:bg-zinc-900 rounded-xl" />
@@ -52,10 +54,11 @@ export default function PostPage() {
 
     return (
         <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Back button */}
-            <Link href="/" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors flex items-center gap-2">
-                ← Volver al feed
-            </Link>
+            {/* Navigation */}
+            <Breadcrumbs items={[
+                { label: post.categories?.[0]?.name || "Posts", href: "#" },
+                { label: post.title, href: `/posts/${post.id}` }
+            ]} />
 
             {/* Header */}
             <header className="flex flex-col gap-4">
@@ -85,10 +88,8 @@ export default function PostPage() {
             <hr className="border-zinc-200 dark:border-zinc-800" />
 
             {/* Content */}
-            <article className="prose prose-zinc dark:prose-invert max-w-none">
-                <div className="whitespace-pre-wrap leading-relaxed text-zinc-800 dark:text-zinc-200 text-lg">
-                    {post.content}
-                </div>
+            <article>
+                <MarkdownRenderer content={post.content} />
             </article>
 
             <hr className="border-zinc-200 dark:border-zinc-800" />
