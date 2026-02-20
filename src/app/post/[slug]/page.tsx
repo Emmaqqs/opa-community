@@ -9,7 +9,7 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2 } from "lucide-react";
 import { authService } from "@/lib/auth";
 
 interface CommentItemProps {
@@ -18,11 +18,13 @@ interface CommentItemProps {
     level?: number;
     user: any;
     onReply: (parentId: string | null, content: string) => Promise<void>;
+    onDelete: (id: string) => Promise<void>;
     replyingTo: string | null;
     setReplyingTo: (id: string | null) => void;
 }
 
-function CommentItem({ comment, allComments, level = 0, user, onReply, replyingTo, setReplyingTo }: CommentItemProps) {
+function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete, replyingTo, setReplyingTo }: CommentItemProps) {
+
     const [replyContent, setReplyContent] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const replies = allComments.filter(c => c.parent_id === comment.id);
@@ -62,6 +64,14 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, replyingT
                     >
                         {isReplying ? "Cancelar" : "Responder"}
                     </button>
+                    {user?.id === comment.user_id && (
+                        <button
+                            onClick={() => onDelete(comment.id)}
+                            className="text-[10px] font-bold uppercase tracking-widest text-red-400 hover:text-red-500 transition-colors"
+                        >
+                            Eliminar
+                        </button>
+                    )}
                 </div>
 
                 {isReplying && (
@@ -94,6 +104,7 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, replyingT
                             level={level + 1}
                             user={user}
                             onReply={onReply}
+                            onDelete={onDelete}
                             replyingTo={replyingTo}
                             setReplyingTo={setReplyingTo}
                         />
@@ -281,6 +292,49 @@ export default function PostPage() {
         setIsBookmarked(!isBookmarked);
     };
 
+    const handleDeletePost = async () => {
+        if (!confirm("¿Estás seguro de que deseas eliminar esta publicación? Esta acción no se puede deshacer.")) return;
+
+        try {
+            const token = await authService.getToken();
+            const res = await fetch(`/api/posts/${post!.id}`, {
+                method: "DELETE",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || "Error al eliminar la publicación");
+            }
+            window.location.href = "/";
+        } catch (err: any) {
+            console.error(err);
+            alert(err.message);
+        }
+    };
+
+    const handleDeleteComment = async (commentId: string) => {
+        if (!confirm("¿Estás seguro de que deseas eliminar este comentario?")) return;
+
+        try {
+            const token = await authService.getToken();
+            const res = await fetch(`/api/comments/${commentId}`, {
+                method: "DELETE",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || "Error al eliminar el comentario");
+            }
+            setPost({
+                ...post!,
+                comments: post!.comments.filter((c) => c.id !== commentId)
+            });
+        } catch (err: any) {
+            console.error(err);
+            alert(err.message);
+        }
+    };
+
     if (loading) {
         return (
             <div className="flex flex-col gap-8 animate-pulse container-narrow">
@@ -327,6 +381,15 @@ export default function PostPage() {
                     >
                         <Bookmark size={18} fill={isBookmarked ? "currentColor" : "none"} />
                     </button>
+                    {user?.id === post.user_id && (
+                        <button
+                            onClick={handleDeletePost}
+                            className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 transition-colors"
+                            title="Eliminar publicación"
+                        >
+                            <Trash2 size={18} />
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -441,6 +504,7 @@ export default function PostPage() {
                                             allComments={post.comments}
                                             user={user}
                                             onReply={handleComment}
+                                            onDelete={handleDeleteComment}
                                             replyingTo={replyingTo}
                                             setReplyingTo={setReplyingTo}
                                         />
