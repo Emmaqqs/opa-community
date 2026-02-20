@@ -1,53 +1,54 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { Post, Comment } from "@/lib/types";
 
-const MOCK_POST = {
-    id: "1",
-    title: "Implementación de Supabase Auth en Next.js 14",
-    author: "jesre",
-    date: "19 Feb 2024",
-    categories: ["Desarrollo", "Backend", "Auth"],
-    content: `
-# Implementación de Supabase Auth en Next.js 14
+export default function PostPage() {
+    const params = useParams();
+    const id = params.id as string;
 
-La autenticación es un pilar fundamental de cualquier aplicación moderna. En esta guía, exploraremos cómo integrar **Supabase Auth** con el nuevo **App Router** de Next.js.
+    const [post, setPost] = useState<(Post & { comments: Comment[] }) | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
 
-## Prerrequisitos
+    useEffect(() => {
+        async function fetchPost() {
+            try {
+                const res = await fetch(`/api/posts/${id}`);
+                if (!res.ok) throw new Error("Not found");
+                const data = await res.json();
+                setPost(data);
+            } catch (err) {
+                console.error(err);
+                setError(true);
+            } finally {
+                setLoading(false);
+            }
+        }
+        if (id) fetchPost();
+    }, [id]);
 
-- Cuenta en Supabase.
-- Proyecto Next.js inicializado.
-- Instalación de \`@supabase/supabase-js\` y \`@supabase/auth-helpers-nextjs\`.
+    if (loading) {
+        return (
+            <div className="flex flex-col gap-8 animate-pulse">
+                <div className="h-4 w-24 bg-zinc-100 dark:bg-zinc-900 rounded" />
+                <div className="h-10 w-3/4 bg-zinc-100 dark:bg-zinc-900 rounded" />
+                <div className="h-4 w-1/4 bg-zinc-100 dark:bg-zinc-900 rounded" />
+                <div className="h-64 w-full bg-zinc-100 dark:bg-zinc-900 rounded-xl" />
+            </div>
+        );
+    }
 
-## Configuración del Cliente
-
-Para empezar, necesitamos configurar el cliente de Supabase en el lado del servidor para que pueda manejar las cookies de sesión automáticamente.
-
-\`\`\`typescript
-import { createServerComponentClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
-
-export const supabase = createServerComponentClient({ cookies })
-\`\`\`
-
-## Middleware
-
-El middleware es crucial para proteger nuestras rutas. Permite verificar si el usuario tiene una sesión activa antes de renderizar la página.
-
-> [!TIP]
-> Asegúrate de configurar correctamente los matchers en tu middleware para evitar bucles de redirección.
-
-## Conclusión
-
-Integrar Supabase con Next.js es extremadamente sencillo gracias a los helpers oficiales. ¡Pruébalo en tu próximo proyecto!
-  `,
-    comments: [
-        { id: "101", author: "admin", date: "2 horas después", content: "Excelente guía. Muy clara y al grano." },
-        { id: "102", author: "dev_user", date: "5 horas después", content: "¿Podrías profundizar más en la parte del middleware en un futuro post?" }
-    ]
-};
-
-export default function PostPage({ params }: { params: { id: string } }) {
-    // In a real app, we would fetch the post based on params.id
-    const post = MOCK_POST;
+    if (error || !post) {
+        return (
+            <div className="flex flex-col items-center justify-center py-20 gap-4">
+                <h2 className="text-2xl font-bold">Publicación no encontrada</h2>
+                <Link href="/" className="text-zinc-500 hover:underline">Volver al feed</Link>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -59,12 +60,12 @@ export default function PostPage({ params }: { params: { id: string } }) {
             {/* Header */}
             <header className="flex flex-col gap-4">
                 <div className="flex flex-wrap gap-2">
-                    {post.categories.map((cat) => (
+                    {post.categories?.map((cat) => (
                         <span
-                            key={cat}
+                            key={cat.id}
                             className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs font-semibold border border-zinc-200 dark:border-zinc-700 uppercase tracking-tight"
                         >
-                            {cat}
+                            {cat.name}
                         </span>
                     ))}
                 </div>
@@ -73,19 +74,18 @@ export default function PostPage({ params }: { params: { id: string } }) {
                 </h1>
                 <div className="flex items-center gap-3 text-sm text-zinc-500">
                     <div className="h-6 w-6 rounded-full bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-[10px] font-bold">
-                        {post.author[0].toUpperCase()}
+                        {post.profiles?.username[0].toUpperCase()}
                     </div>
-                    <span>Por <span className="font-semibold text-zinc-900 dark:text-zinc-100">{post.author}</span></span>
+                    <span>Por <span className="font-semibold text-zinc-900 dark:text-zinc-100">{post.profiles?.username}</span></span>
                     <span>•</span>
-                    <span>{post.date}</span>
+                    <span>{new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                 </div>
             </header>
 
             <hr className="border-zinc-200 dark:border-zinc-800" />
 
-            {/* Content (Rendered as mock markdown for now) */}
+            {/* Content */}
             <article className="prose prose-zinc dark:prose-invert max-w-none">
-                {/* Simplified rendering of markdown logic for mock purposes */}
                 <div className="whitespace-pre-wrap leading-relaxed text-zinc-800 dark:text-zinc-200 text-lg">
                     {post.content}
                 </div>
@@ -101,12 +101,14 @@ export default function PostPage({ params }: { params: { id: string } }) {
                     {post.comments.map((comment) => (
                         <div key={comment.id} className="flex gap-4 p-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30">
                             <div className="h-8 w-8 rounded-full bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-xs font-bold shrink-0">
-                                {comment.author[0].toUpperCase()}
+                                {comment.profiles?.username[0].toUpperCase()}
                             </div>
                             <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-2">
-                                    <span className="font-bold text-sm">{comment.author}</span>
-                                    <span className="text-xs text-zinc-500">{comment.date}</span>
+                                    <span className="font-bold text-sm">{comment.profiles?.username}</span>
+                                    <span className="text-xs text-zinc-500">
+                                        {new Date(comment.created_at).toLocaleDateString()}
+                                    </span>
                                 </div>
                                 <p className="text-zinc-600 dark:text-zinc-400 text-sm">
                                     {comment.content}
