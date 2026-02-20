@@ -103,10 +103,6 @@ export default function LoginPage() {
                     </p>
                 </div>
             </div>
-
-            <p className="mt-8 text-xs text-zinc-400 font-medium">
-                Tip: Usa <span className="text-zinc-600 dark:text-zinc-300">demo@example.com</span> / <span className="text-zinc-600 dark:text-zinc-300">demo-password</span>
-            </p>
         </div>
     );
 }

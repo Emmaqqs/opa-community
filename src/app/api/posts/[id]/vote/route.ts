@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase/client";
+import { supabase, createServerClient } from "@/lib/supabase/client";
 
 export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const authHeader = request.headers.get("Authorization");
+    const token = authHeader?.split("Bearer ")[1];
+    const supabaseServer = createServerClient(token);
+
     const { id: postId } = await params;
     const body = await request.json();
     const { value, userId } = body;
@@ -15,18 +19,21 @@ export async function POST(
 
     if (value === 0) {
         // Remove vote
-        const { error } = await supabase
+        const { error } = await supabaseServer
             .from('votes')
             .delete()
             .eq('post_id', postId)
             .eq('user_id', userId);
 
-        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        if (error) {
+            console.error("Error deleting vote:", error);
+            return NextResponse.json({ error: error.message }, { status: 500 });
+        }
         return NextResponse.json({ success: true });
     }
 
     // Upsert vote
-    const { data, error } = await supabase
+    const { data, error } = await supabaseServer
         .from('votes')
         .upsert({
             post_id: postId,
@@ -37,6 +44,7 @@ export async function POST(
         .single();
 
     if (error) {
+        console.error("Error upserting vote:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 

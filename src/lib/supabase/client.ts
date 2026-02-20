@@ -8,3 +8,11 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+export const createServerClient = (token?: string | null) => {
+    return createClient(supabaseUrl, supabaseAnonKey, {
+        global: {
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+        }
+    })
+}

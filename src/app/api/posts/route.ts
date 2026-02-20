@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase/client";
+import { supabase, createServerClient } from "@/lib/supabase/client";
 
 export async function GET() {
     const { data, error } = await supabase
@@ -33,6 +33,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+    const authHeader = request.headers.get("Authorization");
+    const token = authHeader?.split("Bearer ")[1];
+    const supabaseServer = createServerClient(token);
+
     const body = await request.json();
     const { title, content, user_id, category_ids } = body;
 
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
 
     try {
         // 1. Insert the post
-        const { data: post, error: postError } = await supabase
+        const { data: post, error: postError } = await supabaseServer
             .from('posts')
             .insert([{ title, content, user_id }])
             .select()
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
             category_id: id
         }));
 
-        const { error: catError } = await supabase
+        const { error: catError } = await supabaseServer
             .from('post_categories')
             .insert(postCategories);
 

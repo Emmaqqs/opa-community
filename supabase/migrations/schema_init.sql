@@ -83,6 +83,7 @@ create policy "Users can update own profile" on profiles for update using (auth.
 
 -- Categories are viewable by everyone
 create policy "Categories are viewable by everyone" on categories for select using (true);
+create policy "Authenticated users can insert categories" on categories for insert with check (auth.role() = 'authenticated');
 
 -- Posts are viewable by everyone (if not deleted)
 create policy "Posts are viewable by everyone" on posts for select using (not is_deleted);
@@ -104,10 +105,11 @@ create policy "Users can view own bookmarks" on bookmarks for select using (auth
 create policy "Users can insert own bookmarks" on bookmarks for insert with check (auth.uid() = user_id);
 create policy "Users can delete own bookmarks" on bookmarks for delete using (auth.uid() = user_id);
 
--- Votes (Private)
-create policy "Users can view own votes" on votes for select using (auth.uid() = user_id);
-create policy "Users can insert/update own votes" on votes for insert with check (auth.uid() = user_id);
+-- Votes
+create policy "Votes are viewable by everyone" on votes for select using (true);
+create policy "Users can insert own votes" on votes for insert with check (auth.uid() = user_id);
 create policy "Users can update own votes" on votes for update using (auth.uid() = user_id);
+create policy "Users can delete own votes" on votes for delete using (auth.uid() = user_id);
 
 -- 4. FUNCTIONS & TRIGGERS
 

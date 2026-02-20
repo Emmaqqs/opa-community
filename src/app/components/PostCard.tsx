@@ -14,12 +14,29 @@ interface PostCardProps {
 export default function PostCard({ post }: PostCardProps) {
     const readingTime = calculateReadingTime(post.content);
     const [score, setScore] = useState(post.score || 0);
-    const [userVote, setUserVote] = useState(post.user_vote || 0);
+    const [userVote, setUserVote] = useState(0);
     const [user, setUser] = useState<User | null>(null);
 
     useEffect(() => {
-        authService.getUser().then(setUser);
+        const checkUser = async () => {
+            const u = await authService.getUser();
+            setUser(u);
+        };
+        checkUser();
+        window.addEventListener("auth-change", checkUser);
+        return () => window.removeEventListener("auth-change", checkUser);
     }, []);
+
+    // Sync userVote with post.votes data
+    useEffect(() => {
+        if (user && post.votes) {
+            const existingVote = post.votes.find((v: any) => v.user_id === user.id);
+            if (existingVote) setUserVote(existingVote.value);
+            else setUserVote(0);
+        } else {
+            setUserVote(0);
+        }
+    }, [user, post.votes]);
 
     const handleVote = async (e: React.MouseEvent, value: number) => {
         e.preventDefault();
@@ -33,12 +50,23 @@ export default function PostCard({ post }: PostCardProps) {
         setUserVote(newValue);
 
         try {
-            await fetch(`/api/posts/${post.id}/vote`, {
+            const token = await authService.getToken();
+            const res = await fetch(`/api/posts/${post.id}/vote`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
                 body: JSON.stringify({ value: newValue, userId: user.id })
             });
-        } catch (err) {
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "Error al votar");
+            }
+        } catch (err: any) {
+            console.error(err);
+            alert(err.message);
             // Revert on error
             setScore(prev => prev - scoreDiff);
             setUserVote(userVote);

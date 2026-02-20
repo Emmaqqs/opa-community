@@ -16,10 +16,29 @@ interface CommentItemProps {
     comment: Comment;
     allComments: Comment[];
     level?: number;
+    user: any;
+    onReply: (parentId: string | null, content: string) => Promise<void>;
+    replyingTo: string | null;
+    setReplyingTo: (id: string | null) => void;
 }
 
-function CommentItem({ comment, allComments, level = 0 }: CommentItemProps) {
+function CommentItem({ comment, allComments, level = 0, user, onReply, replyingTo, setReplyingTo }: CommentItemProps) {
+    const [replyContent, setReplyContent] = useState("");
+    const [submitting, setSubmitting] = useState(false);
     const replies = allComments.filter(c => c.parent_id === comment.id);
+    const isReplying = replyingTo === comment.id;
+
+    const handleSendReply = async () => {
+        if (!replyContent.trim()) return;
+        setSubmitting(true);
+        try {
+            await onReply(comment.id, replyContent.trim());
+            setReplyContent("");
+            setReplyingTo(null);
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
     return (
         <div className={`flex flex-col ${level > 0 ? "ml-4 sm:ml-10 border-l-2 border-zinc-200 dark:border-zinc-800/60 pl-4 sm:pl-8 pb-2" : "gap-4"}`}>
@@ -33,14 +52,47 @@ function CommentItem({ comment, allComments, level = 0 }: CommentItemProps) {
                 </div>
                 <p className="text-zinc-700 dark:text-zinc-300 text-sm leading-relaxed">{comment.content}</p>
                 <div className="flex items-center gap-4 mt-1">
-                    <button className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">Responder</button>
+                    <button
+                        onClick={() => user ? setReplyingTo(isReplying ? null : comment.id) : alert("Inicia sesión para responder")}
+                        className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                    >
+                        {isReplying ? "Cancelar" : "Responder"}
+                    </button>
                 </div>
+
+                {isReplying && (
+                    <div className="mt-4 flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
+                        <textarea
+                            placeholder="Escribe tu respuesta..."
+                            autoFocus
+                            value={replyContent}
+                            onChange={(e) => setReplyContent(e.target.value)}
+                            className="w-full min-h-[80px] p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all resize-none text-xs"
+                        ></textarea>
+                        <button
+                            onClick={handleSendReply}
+                            disabled={submitting || !replyContent.trim()}
+                            className="self-end px-4 py-1.5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-lg text-[10px] font-black uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-50"
+                        >
+                            {submitting ? "Enviando..." : "Responder"}
+                        </button>
+                    </div>
+                )}
             </div>
 
             {replies.length > 0 && (
                 <div className="flex flex-col gap-6 mt-4">
                     {replies.map(reply => (
-                        <CommentItem key={reply.id} comment={reply} allComments={allComments} level={level + 1} />
+                        <CommentItem
+                            key={reply.id}
+                            comment={reply}
+                            allComments={allComments}
+                            level={level + 1}
+                            user={user}
+                            onReply={onReply}
+                            replyingTo={replyingTo}
+                            setReplyingTo={setReplyingTo}
+                        />
                     ))}
                 </div>
             )}
@@ -63,6 +115,10 @@ export default function PostPage() {
     const [score, setScore] = useState(0);
     const [userVote, setUserVote] = useState(0);
     const [user, setUser] = useState<any>(null);
+    const [commentContent, setCommentContent] = useState("");
+    const [submittingComment, setSubmittingComment] = useState(false);
+    const [shareTooltip, setShareTooltip] = useState(false);
+    const [replyingTo, setReplyingTo] = useState<string | null>(null);
 
     useEffect(() => {
         const checkUser = async () => {
@@ -70,7 +126,20 @@ export default function PostPage() {
             setUser(u);
         };
         checkUser();
+        window.addEventListener("auth-change", checkUser);
+        return () => window.removeEventListener("auth-change", checkUser);
     }, []);
+
+    // Sync userVote with post.votes data
+    useEffect(() => {
+        if (user && post?.votes) {
+            const existingVote = post.votes.find((v: any) => v.user_id === user.id);
+            if (existingVote) setUserVote(existingVote.value);
+            else setUserVote(0);
+        } else {
+            setUserVote(0);
+        }
+    }, [user, post?.votes]);
 
     useEffect(() => {
         async function fetchData() {
@@ -87,13 +156,6 @@ export default function PostPage() {
 
                 setPost(postData);
                 setScore(postData.score || 0);
-
-                // Fetch user vote if logged in
-                const currentUser = await authService.getUser();
-                if (currentUser && postData.votes) {
-                    const existingVote = postData.votes.find((v: any) => v.user_id === currentUser.id);
-                    if (existingVote) setUserVote(existingVote.value);
-                }
 
                 // Find related posts (same category, excluding current)
                 const currentCatIds = postData.categories?.map((c: any) => c.id) || [];
@@ -126,15 +188,75 @@ export default function PostPage() {
         setUserVote(newValue);
 
         try {
-            await fetch(`/api/posts/${post!.id}/vote`, {
+            const token = await authService.getToken();
+            const res = await fetch(`/api/posts/${post!.id}/vote`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
                 body: JSON.stringify({ value: newValue, userId: user.id })
             });
-        } catch (err) {
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "Error al votar");
+            }
+        } catch (err: any) {
+            console.error(err);
+            alert(err.message);
             // Revert on error
             setScore(prev => prev - scoreDiff);
             setUserVote(userVote);
+        }
+    };
+
+    const handleShare = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            setShareTooltip(true);
+            setTimeout(() => setShareTooltip(false), 2000);
+        } catch (err) {
+            console.error("Error al copiar enlace:", err);
+        }
+    };
+
+    const handleComment = async (parentId: string | null = null, contentOverride: string | null = null) => {
+        if (!user) return alert("Inicia sesión para comentar");
+
+        const finalContent = contentOverride || commentContent;
+        if (!finalContent.trim()) return;
+
+        if (!contentOverride) setSubmittingComment(true);
+        try {
+            const token = await authService.getToken();
+            const res = await fetch("/api/comments", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    post_id: post!.id,
+                    content: finalContent.trim(),
+                    parent_id: parentId,
+                    user_id: user.id
+                })
+            });
+
+            if (!res.ok) throw new Error("Error al guardar comentario");
+
+            const newComment = await res.json();
+            setPost({
+                ...post!,
+                comments: [newComment, ...post!.comments]
+            });
+            if (!contentOverride) setCommentContent("");
+        } catch (err: any) {
+            console.error(err);
+            alert(err.message);
+        } finally {
+            if (!contentOverride) setSubmittingComment(false);
         }
     };
 
@@ -300,21 +422,36 @@ export default function PostPage() {
                             <div className="flex flex-col gap-6">
                                 {rootComments.length > 0 ? (
                                     rootComments.map((comment) => (
-                                        <CommentItem key={comment.id} comment={comment} allComments={post.comments} />
+                                        <CommentItem
+                                            key={comment.id}
+                                            comment={comment}
+                                            allComments={post.comments}
+                                            user={user}
+                                            onReply={handleComment}
+                                            replyingTo={replyingTo}
+                                            setReplyingTo={setReplyingTo}
+                                        />
                                     ))
                                 ) : (
                                     <p className="text-zinc-500 italic text-sm">No hay comentarios aún. ¡Sé el primero en comentar!</p>
                                 )}
                             </div>
 
-                            {/* Comment Input Mock */}
+                            {/* Comment Input */}
                             <div className="mt-8 flex flex-col gap-3">
                                 <textarea
-                                    placeholder="Añade un comentario..."
-                                    className="w-full min-h-[100px] p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all resize-none text-sm"
+                                    placeholder={user ? "Añade un comentario..." : "Inicia sesión para comentar"}
+                                    disabled={!user || submittingComment}
+                                    value={commentContent}
+                                    onChange={(e) => setCommentContent(e.target.value)}
+                                    className="w-full min-h-[100px] p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all resize-none text-sm disabled:opacity-50"
                                 ></textarea>
-                                <button className="self-end px-6 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-lg text-sm font-bold hover:opacity-90 transition-opacity">
-                                    Comentar
+                                <button
+                                    onClick={() => handleComment()}
+                                    disabled={!user || submittingComment || !commentContent.trim()}
+                                    className="self-end px-6 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-lg text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
+                                >
+                                    {submittingComment ? "Enviando..." : "Comentar"}
                                 </button>
                             </div>
                         </section>
@@ -335,8 +472,12 @@ export default function PostPage() {
                                 <Bookmark size={16} fill={isBookmarked ? "currentColor" : "none"} className={isBookmarked ? "text-yellow-500" : ""} />
                                 {isBookmarked ? "Ya en Favoritos" : "Guardar para después"}
                             </button>
-                            <button className="flex items-center gap-2 text-sm font-bold hover:text-zinc-600 transition-colors">
-                                <Share2 size={16} /> Compartir
+                            <button
+                                onClick={handleShare}
+                                className="relative flex items-center gap-2 text-sm font-bold hover:text-zinc-600 transition-colors"
+                            >
+                                <Share2 size={16} />
+                                {shareTooltip ? "¡Copiado!" : "Compartir"}
                             </button>
                         </div>
                     </aside>
