@@ -18,15 +18,20 @@ export default function ProfilePage() {
     const [loading, setLoading] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
     const [newUsername, setNewUsername] = useState("");
+    const [newAvatarUrl, setNewAvatarUrl] = useState("");
     const [saving, setSaving] = useState(false);
 
     const handleSaveProfile = async () => {
         setSaving(true);
         try {
-            const updated = await authService.updateProfile({ username: newUsername });
+            const updated = await authService.updateProfile({
+                username: newUsername,
+                avatar_url: newAvatarUrl
+            });
             setProfile({
                 ...profile!,
-                username: updated.username
+                username: updated.username,
+                avatar_url: updated.avatar_url
             });
             setIsEditing(false);
         } catch (err) {
@@ -59,6 +64,7 @@ export default function ProfilePage() {
 
             setProfile(profileData);
             setNewUsername(profileData.username);
+            setNewAvatarUrl(profileData.avatar_url || "");
             setPosts(allPosts.filter((p: Post) => p.user_id === user.id));
 
             // Bookmarks from localStorage (could move to DB later)
@@ -93,8 +99,20 @@ export default function ProfilePage() {
             {/* Profile Header */}
             <section className="relative overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30 p-8 sm:p-12">
                 <div className="relative z-10 flex flex-col sm:flex-row items-center gap-8">
-                    <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-4xl font-black border-4 border-white dark:border-zinc-800 shadow-xl">
-                        {profile.username?.[0]?.toUpperCase() || "U"}
+                    <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full overflow-hidden bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-4xl font-black border-4 border-white dark:border-zinc-800 shadow-xl">
+                        {profile.avatar_url ? (
+                            <img
+                                src={profile.avatar_url}
+                                alt={profile.username}
+                                className="h-full w-full object-cover"
+                                onError={(e) => {
+                                    (e.target as HTMLImageElement).style.display = 'none';
+                                    (e.target as HTMLImageElement).parentElement!.innerText = profile.username?.[0]?.toUpperCase() || "U";
+                                }}
+                            />
+                        ) : (
+                            profile.username?.[0]?.toUpperCase() || "U"
+                        )}
                     </div>
 
                     <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
@@ -110,7 +128,21 @@ export default function ProfilePage() {
                             ) : (
                                 <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{profile.username}</h1>
                             )}
-                            <div className="flex items-center gap-2 text-zinc-500 mt-1">
+
+                            {isEditing && (
+                                <div className="mt-4 flex flex-col gap-2">
+                                    <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">URL de Avatar</label>
+                                    <input
+                                        type="text"
+                                        placeholder="https://ejemplo.com/mifoto.jpg"
+                                        value={newAvatarUrl}
+                                        onChange={(e) => setNewAvatarUrl(e.target.value)}
+                                        className="text-xs bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-2 focus:outline-none focus:border-zinc-900 dark:focus:border-white transition-colors w-full sm:min-w-[300px]"
+                                    />
+                                </div>
+                            )}
+
+                            <div className="flex items-center gap-2 text-zinc-500 mt-2">
                                 <Calendar size={14} />
                                 <span className="text-sm">Se unió el {new Date(profile.created_at).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
                             </div>
@@ -138,6 +170,7 @@ export default function ProfilePage() {
                                         onClick={() => {
                                             setIsEditing(false);
                                             setNewUsername(profile.username);
+                                            setNewAvatarUrl(profile.avatar_url || "");
                                         }}
                                         className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-xl text-sm font-bold hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors"
                                     >

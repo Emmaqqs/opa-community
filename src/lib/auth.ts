@@ -4,6 +4,7 @@ export interface User {
     id: string;
     email: string;
     username: string;
+    avatar_url?: string | null;
 }
 
 export const authService = {
@@ -16,10 +17,10 @@ export const authService = {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.user) return null;
 
-        // Fetch profile data for the username
+        // Fetch profile data for the username and avatar
         const { data: profile } = await supabase
             .from('profiles')
-            .select('username')
+            .select('username, avatar_url')
             .eq('id', session.user.id)
             .single();
 
@@ -27,6 +28,7 @@ export const authService = {
             id: session.user.id,
             email: session.user.email || '',
             username: profile?.username || 'Anónimo',
+            avatar_url: profile?.avatar_url
         };
     },
 
