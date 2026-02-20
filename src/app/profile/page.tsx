@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, FileText, Settings, LogOut, Bookmark } from "lucide-react";
+import { Calendar, FileText, Settings, LogOut, Bookmark, Users } from "lucide-react";
 import { authService, User } from "@/lib/auth";
 import { Post, Profile } from "@/lib/types";
 import { supabase } from "@/lib/supabase/client";
@@ -20,6 +20,10 @@ export default function ProfilePage() {
     const [newUsername, setNewUsername] = useState("");
     const [newAvatarUrl, setNewAvatarUrl] = useState("");
     const [saving, setSaving] = useState(false);
+    const [followersList, setFollowersList] = useState<Profile[]>([]);
+    const [followingList, setFollowingList] = useState<Profile[]>([]);
+    const [showFollowersModal, setShowFollowersModal] = useState(false);
+    const [showFollowingModal, setShowFollowingModal] = useState(false);
 
     const handleSaveProfile = async () => {
         setSaving(true);
@@ -70,6 +74,20 @@ export default function ProfilePage() {
             // Bookmarks from localStorage (could move to DB later)
             const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
             setBookmarkedPosts(allPosts.filter((p: Post) => bookmarks.includes(p.id)));
+
+            // Fetch followers
+            const { data: followersData } = await supabase
+                .from('follows')
+                .select('follower:profiles!follower_id(*)')
+                .eq('following_id', user.id);
+            setFollowersList(followersData?.map(f => f.follower as unknown as Profile) || []);
+
+            // Fetch following
+            const { data: followingData } = await supabase
+                .from('follows')
+                .select('following:profiles!following_id(*)')
+                .eq('follower_id', user.id);
+            setFollowingList(followingData?.map(f => f.following as unknown as Profile) || []);
         } catch (err) {
             console.error(err);
         } finally {
@@ -153,6 +171,20 @@ export default function ProfilePage() {
                                 <FileText size={16} className="text-zinc-400" />
                                 <span className="text-sm font-bold">{posts.length} Posts</span>
                             </div>
+                            <button
+                                onClick={() => setShowFollowersModal(true)}
+                                className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-colors"
+                            >
+                                <Users size={16} className="text-zinc-400" />
+                                <span className="text-sm font-bold">{followersList.length} Seguidores</span>
+                            </button>
+                            <button
+                                onClick={() => setShowFollowingModal(true)}
+                                className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-colors"
+                            >
+                                <Users size={16} className="text-zinc-400" />
+                                <span className="text-sm font-bold">{followingList.length} Siguiendo</span>
+                            </button>
                             <div className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 shadow-sm">
                                 <Bookmark size={16} className="text-zinc-400" />
                                 <span className="text-sm font-bold">{bookmarkedPosts.length} Favoritos</span>
@@ -248,6 +280,72 @@ export default function ProfilePage() {
                     Cerrar Sesión
                 </button>
             </section>
-        </div>
+
+            {/* Followers Modal */}
+            {
+                showFollowersModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-sm z-50 animate-in fade-in zoom-in duration-200" onClick={() => setShowFollowersModal(false)}>
+                        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
+                            <h2 className="text-xl font-black mb-4 flex items-center gap-2">
+                                <Users size={20} className="text-zinc-500" />
+                                Seguidores ({followersList.length})
+                            </h2>
+                            <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-2">
+                                {followersList.length > 0 ? followersList.map(profile => (
+                                    <Link href={`/profile/${profile.username}`} key={profile.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+                                        <div className="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden flex-shrink-0">
+                                            {profile.avatar_url ? (
+                                                <img src={profile.avatar_url} alt={profile.username} className="h-full w-full object-cover" />
+                                            ) : (
+                                                <div className="flex items-center justify-center h-full w-full text-xs font-bold">{profile.username?.[0]?.toUpperCase()}</div>
+                                            )}
+                                        </div>
+                                        <span className="font-bold text-sm">{profile.username}</span>
+                                    </Link>
+                                )) : (
+                                    <p className="text-sm text-zinc-500 py-4 text-center">Nadie te sigue aún.</p>
+                                )}
+                            </div>
+                            <button onClick={() => setShowFollowersModal(false)} className="absolute top-4 right-4 text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                )
+            }
+
+            {/* Following Modal */}
+            {
+                showFollowingModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-sm z-50 animate-in fade-in zoom-in duration-200" onClick={() => setShowFollowingModal(false)}>
+                        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl relative" onClick={e => e.stopPropagation()}>
+                            <h2 className="text-xl font-black mb-4 flex items-center gap-2">
+                                <Users size={20} className="text-zinc-500" />
+                                Siguiendo ({followingList.length})
+                            </h2>
+                            <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-2">
+                                {followingList.length > 0 ? followingList.map(profile => (
+                                    <Link href={`/profile/${profile.username}`} key={profile.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+                                        <div className="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden flex-shrink-0">
+                                            {profile.avatar_url ? (
+                                                <img src={profile.avatar_url} alt={profile.username} className="h-full w-full object-cover" />
+                                            ) : (
+                                                <div className="flex items-center justify-center h-full w-full text-xs font-bold">{profile.username?.[0]?.toUpperCase()}</div>
+                                            )}
+                                        </div>
+                                        <span className="font-bold text-sm">{profile.username}</span>
+                                    </Link>
+                                )) : (
+                                    <p className="text-sm text-zinc-500 py-4 text-center">No sigues a nadie aún.</p>
+                                )}
+                            </div>
+                            <button onClick={() => setShowFollowingModal(false)} className="absolute top-4 right-4 text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                )
+            }
+        </div >
     );
 }

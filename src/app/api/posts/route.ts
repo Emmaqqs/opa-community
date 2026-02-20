@@ -5,6 +5,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search");
     const category = searchParams.get("category");
+    const sort = searchParams.get("sort") || "hot"; // default to hot
+    const follower = searchParams.get("follower"); // to filter by followed users
     const page = parseInt(searchParams.get("page") || "0");
     const limit = parseInt(searchParams.get("limit") || "10");
 
@@ -16,8 +18,30 @@ export async function GET(request: Request) {
             categories:post_categories(categories(*)),
             votes(*)
         `)
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .eq('is_deleted', false);
+
+    // Sort order
+    if (sort === 'new') {
+        query = query.order('created_at', { ascending: false });
+    } else {
+        // Trending/Hot feed
+        query = query.order('hot_score', { ascending: false }).order('created_at', { ascending: false });
+    }
+
+    // Follower Feed
+    if (follower) {
+        const { data: follows } = await supabase
+            .from('follows')
+            .select('following_id')
+            .eq('follower_id', follower);
+        const followingIds = follows?.map(f => f.following_id) || [];
+        // If not following anyone, ensure it returns empty
+        if (followingIds.length > 0) {
+            query = query.in('user_id', followingIds);
+        } else {
+            query = query.in('user_id', ['00000000-0000-0000-0000-000000000000']); // Force empty
+        }
+    }
 
     // FTS Search
     if (search) {

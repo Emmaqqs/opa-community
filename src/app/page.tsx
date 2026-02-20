@@ -4,7 +4,8 @@ import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import PostCard from "./components/PostCard";
 import { Post, Category } from "@/lib/types";
-import { LayoutList, Grid2X2 } from "lucide-react";
+import { LayoutList, Grid2X2, Flame, Clock, Users } from "lucide-react";
+import { authService } from "@/lib/auth";
 
 function HomeContent() {
   const searchParams = useSearchParams();
@@ -21,6 +22,13 @@ function HomeContent() {
   const [hasMore, setHasMore] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [sortMode, setSortMode] = useState<'hot' | 'new' | 'following'>('hot');
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  // Get user for following feed validation
+  useEffect(() => {
+    authService.getUser().then(setCurrentUser);
+  }, []);
 
   // Debounce search
   useEffect(() => {
@@ -59,6 +67,17 @@ function HomeContent() {
         if (debouncedSearch) params.append("search", debouncedSearch);
         if (selectedCategory !== "Todos") params.append("category", selectedCategory);
 
+        if (sortMode === 'following') {
+          if (currentUser) {
+            params.append("follower", currentUser.id);
+            params.append("sort", "new");
+          } else {
+            params.append("sort", "hot");
+          }
+        } else {
+          params.append("sort", sortMode);
+        }
+
         const res = await fetch(`/api/posts?${params.toString()}`);
         const data = await res.json();
         setPosts(data);
@@ -70,7 +89,7 @@ function HomeContent() {
       }
     }
     fetchData();
-  }, [debouncedSearch, selectedCategory]);
+  }, [debouncedSearch, selectedCategory, sortMode, currentUser]);
 
   const handleLoadMore = async () => {
     if (loadingMore) return;
@@ -83,6 +102,13 @@ function HomeContent() {
       });
       if (debouncedSearch) params.append("search", debouncedSearch);
       if (selectedCategory !== "Todos") params.append("category", selectedCategory);
+
+      if (sortMode === 'following' && currentUser) {
+        params.append("follower", currentUser.id);
+        params.append("sort", "new");
+      } else {
+        params.append("sort", sortMode === 'following' ? 'hot' : sortMode);
+      }
 
       const res = await fetch(`/api/posts?${params.toString()}`);
       const data = await res.json();
@@ -159,28 +185,56 @@ function HomeContent() {
           )}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          <button
-            onClick={() => handleCategoryChange("Todos")}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === "Todos"
-              ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-              : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
-              }`}
-          >
-            Todos
-          </button>
-          {categories.map((cat) => (
+        {/* Filters and Toggles Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2">
+          {/* Categories */}
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide flex-1">
             <button
-              key={cat.id}
-              onClick={() => handleCategoryChange(cat.name)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === cat.name
+              onClick={() => handleCategoryChange("Todos")}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === "Todos"
                 ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
                 : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
                 }`}
             >
-              {cat.name}
+              Todos
             </button>
-          ))}
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => handleCategoryChange(cat.name)}
+                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === cat.name
+                  ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                  : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+                  }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Sort Toggles */}
+          <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-1 rounded-full whitespace-nowrap self-start sm:self-auto shrink-0">
+            <button
+              onClick={() => setSortMode('hot')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'hot' ? 'bg-white dark:bg-zinc-800 text-orange-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+            >
+              <Flame size={14} /> Hot
+            </button>
+            <button
+              onClick={() => setSortMode('new')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'new' ? 'bg-white dark:bg-zinc-800 text-blue-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+            >
+              <Clock size={14} /> Nuevos
+            </button>
+            {currentUser && (
+              <button
+                onClick={() => setSortMode('following')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'following' ? 'bg-white dark:bg-zinc-800 text-emerald-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+              >
+                <Users size={14} /> Siguiendo
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
