@@ -9,8 +9,9 @@ export default function Navbar() {
     const [user, setUser] = useState<User | null>(null);
 
     useEffect(() => {
-        const checkUser = () => {
-            setUser(authService.getUser());
+        const checkUser = async () => {
+            const userData = await authService.getUser();
+            setUser(userData);
         };
 
         checkUser();
@@ -18,8 +19,9 @@ export default function Navbar() {
         return () => window.removeEventListener("auth-change", checkUser);
     }, []);
 
-    const handleLogout = () => {
-        authService.logout();
+    const handleLogout = async () => {
+        await authService.logout();
+        window.dispatchEvent(new Event("auth-change"));
     };
 
     return (

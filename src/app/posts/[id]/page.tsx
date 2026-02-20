@@ -9,7 +9,8 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2 } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown } from "lucide-react";
+import { authService } from "@/lib/auth";
 
 interface CommentItemProps {
     comment: Comment;
@@ -59,6 +60,17 @@ export default function PostPage() {
     // UX Features States
     const [isZenMode, setIsZenMode] = useState(false);
     const [isBookmarked, setIsBookmarked] = useState(false);
+    const [score, setScore] = useState(0);
+    const [userVote, setUserVote] = useState(0);
+    const [user, setUser] = useState<any>(null);
+
+    useEffect(() => {
+        const checkUser = async () => {
+            const u = await authService.getUser();
+            setUser(u);
+        };
+        checkUser();
+    }, []);
 
     useEffect(() => {
         async function fetchData() {
@@ -74,6 +86,14 @@ export default function PostPage() {
                 const allPostsData = await allPostsRes.json();
 
                 setPost(postData);
+                setScore(postData.score || 0);
+
+                // Fetch user vote if logged in
+                const currentUser = await authService.getUser();
+                if (currentUser && postData.votes) {
+                    const existingVote = postData.votes.find((v: any) => v.user_id === currentUser.id);
+                    if (existingVote) setUserVote(existingVote.value);
+                }
 
                 // Find related posts (same category, excluding current)
                 const currentCatIds = postData.categories?.map((c: any) => c.id) || [];
@@ -94,6 +114,29 @@ export default function PostPage() {
         }
         if (id) fetchData();
     }, [id]);
+
+    const handleVote = async (value: number) => {
+        if (!user) return alert("Inicia sesión para votar");
+
+        const newValue = userVote === value ? 0 : value;
+        const scoreDiff = newValue - userVote;
+
+        // Optimistic update
+        setScore(prev => prev + scoreDiff);
+        setUserVote(newValue);
+
+        try {
+            await fetch(`/api/posts/${post!.id}/vote`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ value: newValue, userId: user.id })
+            });
+        } catch (err) {
+            // Revert on error
+            setScore(prev => prev - scoreDiff);
+            setUserVote(userVote);
+        }
+    };
 
     const toggleBookmark = () => {
         const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
@@ -166,34 +209,63 @@ export default function PostPage() {
             )}
 
             <div className={`flex gap-16 ${isZenMode ? "justify-center" : ""}`}>
+                {/* Voting Sidebar (Static on Desktop) */}
+                <div className="hidden sm:flex flex-col items-center gap-2 pt-16">
+                    <button
+                        onClick={() => handleVote(1)}
+                        className={`p-2 rounded-xl border transition-all ${userVote === 1 ? 'bg-orange-100 border-orange-200 text-orange-600 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-400' : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:border-zinc-400'}`}
+                    >
+                        <ChevronUp size={28} />
+                    </button>
+                    <span className={`text-xl font-black tracking-tight ${userVote === 1 ? 'text-orange-600' : userVote === -1 ? 'text-blue-600' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                        {score}
+                    </span>
+                    <button
+                        onClick={() => handleVote(-1)}
+                        className={`p-2 rounded-xl border transition-all ${userVote === -1 ? 'bg-blue-100 border-blue-200 text-blue-600 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-400' : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:border-zinc-400'}`}
+                    >
+                        <ChevronDown size={28} />
+                    </button>
+                </div>
+
                 {/* Main Content */}
                 <div className={`flex-1 flex flex-col gap-8 ${isZenMode ? "max-w-2xl" : "max-w-4xl"}`}>
-                    <header className="flex flex-col gap-4">
+                    <header className="flex flex-col gap-6">
                         <div className="flex flex-wrap gap-2">
                             {post.categories?.map((cat) => (
                                 <Link
                                     key={cat.id}
                                     href={`/?category=${cat.name.toLowerCase()}`}
-                                    className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs font-semibold border border-zinc-200 dark:border-zinc-700 uppercase tracking-tight hover:border-zinc-400 transition-colors"
+                                    className="px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-[10px] font-black tracking-widest border border-zinc-200 dark:border-zinc-700 uppercase hover:border-zinc-400 transition-colors"
                                 >
                                     {cat.name}
                                 </Link>
                             ))}
                         </div>
-                        <h1 className="text-4xl font-black tracking-tighter sm:text-5xl lg:text-6xl text-balance leading-tight">
+                        <h1 className="text-4xl font-black tracking-tighter sm:text-5xl lg:text-7xl text-balance leading-[1.1]">
                             {post.title}
                         </h1>
-                        <div className="flex items-center gap-3 text-sm text-zinc-500">
-                            <div className="h-8 w-8 rounded-full bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-xs font-bold">
-                                {post.profiles?.username[0].toUpperCase()}
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="font-bold text-zinc-900 dark:text-zinc-100">{post.profiles?.username}</span>
-                                <div className="flex items-center gap-1.5 text-xs">
-                                    <span>{new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</span>
-                                    <span>•</span>
-                                    <span>{readingTime} min lectura</span>
+
+                        {/* Mobile Voting & Meta */}
+                        <div className="flex items-center justify-between sm:justify-start sm:gap-8 gap-4 px-1">
+                            <div className="flex items-center gap-3 text-sm">
+                                <div className="h-10 w-10 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-sm font-black">
+                                    {post.profiles?.username?.[0]?.toUpperCase()}
                                 </div>
+                                <div className="flex flex-col">
+                                    <span className="font-bold text-zinc-900 dark:text-zinc-100 leading-tight">{post.profiles?.username}</span>
+                                    <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+                                        <span>{new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</span>
+                                        <span>•</span>
+                                        <span>{readingTime} min</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="sm:hidden flex items-center gap-2 bg-zinc-100 dark:bg-zinc-900 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-zinc-800">
+                                <button onClick={() => handleVote(1)} className={userVote === 1 ? 'text-orange-600' : 'text-zinc-400'}><ChevronUp size={20} /></button>
+                                <span className="font-black text-xs min-w-[12px] text-center">{score}</span>
+                                <button onClick={() => handleVote(-1)} className={userVote === -1 ? 'text-blue-600' : 'text-zinc-400'}><ChevronDown size={20} /></button>
                             </div>
                         </div>
                     </header>

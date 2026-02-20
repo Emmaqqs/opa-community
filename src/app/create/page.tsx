@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Category } from "@/lib/types";
 import MarkdownRenderer from "@/app/components/MarkdownRenderer";
-import { Eye, Edit3 } from "lucide-react";
+import { Eye, Edit3, Plus } from "lucide-react";
+import { authService } from "@/lib/auth";
 
 export default function CreatePostPage() {
     const router = useRouter();
@@ -35,21 +36,44 @@ export default function CreatePostPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!title || !content || selectedCategories.length === 0) {
+        const user = await authService.getUser();
+
+        if (!user) {
+            alert("Debes iniciar sesión para publicar.");
+            router.push("/login");
+            return;
+        }
+
+        if (!title.trim() || !content.trim() || selectedCategories.length === 0) {
             alert("Por favor completa todos los campos obligatorios.");
             return;
         }
 
         setIsSubmitting(true);
-        // Simulate API call
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        setIsSubmitting(false);
-        setIsSuccess(true);
+        try {
+            const res = await fetch("/api/posts", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title,
+                    content,
+                    user_id: user.id,
+                    category_ids: selectedCategories
+                })
+            });
 
-        // Redirect after 2 seconds
-        setTimeout(() => {
-            router.push("/");
-        }, 2000);
+            if (!res.ok) throw new Error("Error al publicar");
+
+            setIsSuccess(true);
+            setTimeout(() => {
+                router.push("/");
+            }, 2000);
+        } catch (error) {
+            console.error(error);
+            alert("Hubo un error al crear la publicación.");
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const toggleCategory = (id: number) => {
@@ -58,21 +82,31 @@ export default function CreatePostPage() {
         );
     };
 
-    const handleAddCategory = () => {
+    const handleAddCategory = async () => {
         if (!newCategoryName.trim()) return;
 
-        const newCat: Category = {
-            id: Math.floor(Math.random() * 1000) + 10, // Mock ID
-            name: newCategoryName.trim(),
-            parent_id: parentCategoryId === "none" ? null : parentCategoryId,
-            created_at: new Date().toISOString()
-        };
+        try {
+            const res = await fetch("/api/categories", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: newCategoryName.trim(),
+                    parent_id: parentCategoryId === "none" ? null : parentCategoryId
+                })
+            });
 
-        setCategories([...categories, newCat]);
-        setSelectedCategories([...selectedCategories, newCat.id]);
-        setNewCategoryName("");
-        setParentCategoryId("none");
-        setIsAddingCategory(false);
+            if (!res.ok) throw new Error("Error al crear categoría");
+
+            const savedCat = await res.json();
+            setCategories([...categories, savedCat]);
+            setSelectedCategories([...selectedCategories, savedCat.id]);
+            setNewCategoryName("");
+            setParentCategoryId("none");
+            setIsAddingCategory(false);
+        } catch (error) {
+            console.error(error);
+            alert("No se pudo crear la categoría.");
+        }
     };
 
     if (isSuccess) {

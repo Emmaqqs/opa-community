@@ -1,24 +1,42 @@
 import { NextResponse } from "next/server";
-import { MOCK_POSTS, MOCK_COMMENTS } from "@/lib/mock-db";
+import { supabase } from "@/lib/supabase/client";
 
 export async function GET(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
-    // Simulate delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
     const { id } = await params;
-    const post = MOCK_POSTS.find((p) => p.id === id);
 
-    if (!post) {
+    const { data: post, error } = await supabase
+        .from('posts')
+        .select(`
+            *,
+            profiles:user_id (*),
+            categories:post_categories(categories(*)),
+            comments(*, profiles:user_id(*)),
+            votes(*)
+        `)
+        .eq('id', id)
+        .eq('is_deleted', false)
+        .single();
+
+    if (error || !post) {
         return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
-    const comments = MOCK_COMMENTS.filter((c) => c.post_id === id);
+    // Process data to flatten categories and calculate score
+    const flattenedCategories = post.categories?.map((c: any) => c.categories).filter(Boolean) || [];
+    const score = post.votes?.reduce((acc: number, v: any) => acc + v.value, 0) || 0;
+
+    // Sort comments by creation date
+    const sortedComments = post.comments?.sort((a: any, b: any) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    ) || [];
 
     return NextResponse.json({
         ...post,
-        comments,
+        categories: flattenedCategories,
+        comments: sortedComments,
+        score
     });
 }

@@ -20,6 +20,7 @@ export default function LoginPage() {
 
         try {
             await authService.login(email, password);
+            window.dispatchEvent(new Event("auth-change"));
             router.push("/");
             router.refresh();
         } catch (err: any) {

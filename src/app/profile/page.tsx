@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Calendar, FileText, Settings, LogOut, Bookmark } from "lucide-react";
 import { authService, User } from "@/lib/auth";
 import { Post, Profile } from "@/lib/types";
+import { supabase } from "@/lib/supabase/client";
 import PostCard from "@/app/components/PostCard";
 
 export default function ProfilePage() {
+    const router = useRouter();
     const [profile, setProfile] = useState<Profile | null>(null);
     const [posts, setPosts] = useState<Post[]>([]);
     const [bookmarkedPosts, setBookmarkedPosts] = useState<Post[]>([]);
@@ -33,35 +36,42 @@ export default function ProfilePage() {
         }
     };
 
-    useEffect(() => {
-        async function fetchProfileData() {
-            try {
-                // In a real app, this would be the session user
-                const res = await fetch("/api/posts");
-                const allPosts = await res.json();
-
-                // Mock current user data
-                const currentUser: Profile = {
-                    id: "user-1",
-                    username: "jesre",
-                    avatar_url: null,
-                    created_at: "2024-01-15T10:00:00Z"
-                };
-
-                setProfile(currentUser);
-                setNewUsername(currentUser.username);
-                // Filter posts for this user
-                setPosts(allPosts.filter((p: Post) => p.user_id === currentUser.id));
-
-                // Filter bookmarked posts
-                const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
-                setBookmarkedPosts(allPosts.filter((p: Post) => bookmarks.includes(p.id)));
-            } catch (err) {
-                console.error(err);
-            } finally {
-                setLoading(false);
+    const fetchProfileData = async () => {
+        try {
+            const user = await authService.getUser();
+            if (!user) {
+                router.push("/login");
+                return;
             }
+
+            // Fetch real profile from DB
+            const { data: profileData, error: profileError } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', user.id)
+                .single();
+
+            if (profileError) throw profileError;
+
+            // Fetch all posts and filter by real user_id
+            const res = await fetch("/api/posts");
+            const allPosts = await res.json();
+
+            setProfile(profileData);
+            setNewUsername(profileData.username);
+            setPosts(allPosts.filter((p: Post) => p.user_id === user.id));
+
+            // Bookmarks from localStorage (could move to DB later)
+            const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
+            setBookmarkedPosts(allPosts.filter((p: Post) => bookmarks.includes(p.id)));
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
         }
+    };
+
+    useEffect(() => {
         fetchProfileData();
     }, []);
 
@@ -194,7 +204,13 @@ export default function ProfilePage() {
 
             {/* Danger Zone */}
             <section className="border-t border-zinc-200 dark:border-zinc-800 pt-10 mb-20">
-                <button className="flex items-center gap-2 text-red-500 hover:text-red-600 font-bold text-sm transition-colors">
+                <button
+                    onClick={async () => {
+                        await authService.logout();
+                        router.push("/login");
+                    }}
+                    className="flex items-center gap-2 text-red-500 hover:text-red-600 font-bold text-sm transition-colors"
+                >
                     <LogOut size={16} />
                     Cerrar Sesión
                 </button>
