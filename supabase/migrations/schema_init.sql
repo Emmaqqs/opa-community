@@ -88,8 +88,9 @@ create table follows (
   primary key (follower_id, following_id)
 );
 
--- Agregar la bandera para saber si un post es pregunta
-ALTER TABLE posts ADD COLUMN is_question BOOLEAN DEFAULT FALSE;
+-- Agregar el tipo de post (discussion, question, note, resource)
+ALTER TABLE posts DROP COLUMN IF EXISTS is_question;
+ALTER TABLE posts ADD COLUMN post_type text check (post_type in ('discussion', 'question', 'note', 'resource')) default 'discussion';
 
 -- Agregar la referencia al comentario que ganó como mejor respuesta
 ALTER TABLE posts ADD COLUMN accepted_answer_id UUID REFERENCES comments(id) ON DELETE SET NULL;

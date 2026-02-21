@@ -15,7 +15,7 @@ export interface Post {
     vote_score: number;
     created_at: string;
     updated_at: string;
-    is_question?: boolean;
+    post_type?: 'discussion' | 'question' | 'note' | 'resource';
     accepted_answer_id?: string | null;
     // Join data
     profiles?: Profile;

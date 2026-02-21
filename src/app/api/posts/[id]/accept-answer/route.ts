@@ -25,7 +25,7 @@ export async function POST(
     // Check if the user is the owner of the post and if it's actually a question
     const { data: post, error: fetchError } = await supabaseServer
         .from('posts')
-        .select('user_id, is_question')
+        .select('user_id, post_type')
         .eq('id', id)
         .single();
 
@@ -37,7 +37,7 @@ export async function POST(
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    if (!post.is_question) {
+    if (post.post_type !== 'question') {
         return NextResponse.json({ error: "This post is not marked as a question." }, { status: 400 });
     }
 

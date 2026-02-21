@@ -10,6 +10,7 @@ export default async function Home({
 }) {
   const resolvedSearchParams = await searchParams;
   const category = (typeof resolvedSearchParams?.category === 'string') ? resolvedSearchParams.category : undefined;
+  const type = (typeof resolvedSearchParams?.type === 'string') ? resolvedSearchParams.type : undefined;
 
   // 1. Fetch Categories
   const { data: categories } = await supabase
@@ -44,6 +45,10 @@ export default async function Home({
     query = query.ilike('categories.categories.name', category);
   }
 
+  if (type && type !== "todos" && type !== "all") {
+    query = query.eq('post_type', type);
+  }
+
   const { data: postsRaw } = await query;
 
   const initialPosts = (postsRaw || []).map((post: any) => {
@@ -62,6 +67,7 @@ export default async function Home({
       initialPosts={initialPosts}
       categories={categories || []}
       categoryParam={category}
+      typeParam={type}
     />
   );
 }

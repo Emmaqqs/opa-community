@@ -9,6 +9,7 @@ export async function GET(request: Request) {
     const follower = searchParams.get("follower"); // to filter by followed users
     const page = parseInt(searchParams.get("page") || "0");
     const limit = parseInt(searchParams.get("limit") || "10");
+    const type = searchParams.get("type");
 
     // Query Builder
     let selectQuery = `
@@ -32,6 +33,10 @@ export async function GET(request: Request) {
 
     if (category && category !== "Todos") {
         query = query.eq('categories.categories.name', category);
+    }
+
+    if (type && type !== "Todos" && type !== "all") {
+        query = query.eq('post_type', type);
     }
 
     // Follower Feed explicitly forces "new" sort behavior
@@ -103,7 +108,7 @@ export async function POST(request: Request) {
     const supabaseServer = createServerClient(token);
 
     const body = await request.json();
-    const { title, content, user_id, category_ids, is_question } = body;
+    const { title, content, user_id, category_ids, post_type } = body;
 
     if (!title || !content || !user_id || !category_ids) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -113,7 +118,7 @@ export async function POST(request: Request) {
         // 1. Insert the post
         const { data: post, error: postError } = await supabaseServer
             .from('posts')
-            .insert([{ title, content, user_id, is_question: !!is_question }])
+            .insert([{ title, content, user_id, post_type: post_type || 'discussion' }])
             .select()
             .single();
 

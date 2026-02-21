@@ -14,9 +14,10 @@ interface FeedManagerProps {
     initialPosts: Post[];
     categories: Category[];
     categoryParam?: string;
+    typeParam?: string;
 }
 
-export default function FeedManager({ initialPosts, categories, categoryParam }: FeedManagerProps) {
+export default function FeedManager({ initialPosts, categories, categoryParam, typeParam }: FeedManagerProps) {
     const router = useRouter();
 
     const [posts, setPosts] = useState<Post[]>(initialPosts);
@@ -25,7 +26,6 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
     const [loadingMore, setLoadingMore] = useState(false);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebounce(search, 500);
-    const [searchType, setSearchType] = useState<'posts' | 'users'>('posts');
     const [page, setPage] = useState(0);
     const [hasMore, setHasMore] = useState(initialPosts.length === 10);
 
@@ -40,6 +40,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
 
     const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
     const [sortMode, setSortMode] = useState<'hot' | 'new' | 'following'>('hot');
+    const [selectedType, setSelectedType] = useState<string>(typeParam || "Todos");
     const [currentUser, setCurrentUser] = useState<any>(null);
 
     // Track if this is the first render to avoid redundant fetching
@@ -61,6 +62,15 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
         }
     }, [categoryParam, categories]);
 
+    // Update type when URL param changes externally
+    useEffect(() => {
+        if (typeParam && typeParam !== selectedType) {
+            setSelectedType(typeParam);
+        } else if (!typeParam && selectedType !== "Todos") {
+            setSelectedType("Todos");
+        }
+    }, [typeParam]);
+
     // Main data fetcher 
     useEffect(() => {
         if (isFirstRender) {
@@ -78,6 +88,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
                 });
                 if (debouncedSearch) params.append("search", debouncedSearch);
                 if (selectedCategory !== "Todos") params.append("category", selectedCategory);
+                if (selectedType !== "Todos") params.append("type", selectedType);
 
                 if (sortMode === 'following') {
                     if (currentUser) {
@@ -90,26 +101,11 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
                     params.append("sort", sortMode);
                 }
 
-                if (searchType === 'users') {
-                    if (!debouncedSearch) {
-                        setUsers([]);
-                        setHasMore(false);
-                    } else {
-                        const { data } = await supabase
-                            .from('profiles')
-                            .select('*')
-                            .ilike('username', `%${debouncedSearch}%`)
-                            .range(0, 9);
-                        setUsers(data || []);
-                        setHasMore(data?.length === 10);
-                    }
-                } else {
-                    const res = await fetch(`/api/posts?${params.toString()}`);
-                    if (res.ok) {
-                        const data = await res.json();
-                        setPosts(data);
-                        setHasMore(data.length === 10);
-                    }
+                const res = await fetch(`/api/posts?${params.toString()}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setPosts(data);
+                    setHasMore(data.length === 10);
                 }
             } catch (error) {
                 console.error("Error fetching data:", error);
@@ -118,7 +114,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
             }
         }
         fetchData();
-    }, [debouncedSearch, selectedCategory, sortMode, currentUser, searchType]);
+    }, [debouncedSearch, selectedCategory, sortMode, currentUser, selectedType]);
 
     const handleLoadMore = async () => {
         if (loadingMore) return;
@@ -131,6 +127,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
             });
             if (debouncedSearch) params.append("search", debouncedSearch);
             if (selectedCategory !== "Todos") params.append("category", selectedCategory);
+            if (selectedType !== "Todos") params.append("type", selectedType);
 
             if (sortMode === 'following' && currentUser) {
                 params.append("follower", currentUser.id);
@@ -139,31 +136,15 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
                 params.append("sort", sortMode === 'following' ? 'hot' : sortMode);
             }
 
-            if (searchType === 'users') {
-                const { data } = await supabase
-                    .from('profiles')
-                    .select('*')
-                    .ilike('username', `%${debouncedSearch}%`)
-                    .range(nextPage * 10, (nextPage + 1) * 10 - 1);
-
-                if (data && data.length > 0) {
-                    setUsers(prev => [...prev, ...data]);
+            const res = await fetch(`/api/posts?${params.toString()}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.length > 0) {
+                    setPosts(prev => [...prev, ...data]);
                     setPage(nextPage);
                     setHasMore(data.length === 10);
                 } else {
                     setHasMore(false);
-                }
-            } else {
-                const res = await fetch(`/api/posts?${params.toString()}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.length > 0) {
-                        setPosts(prev => [...prev, ...data]);
-                        setPage(nextPage);
-                        setHasMore(data.length === 10);
-                    } else {
-                        setHasMore(false);
-                    }
                 }
             }
         } catch (err) {
@@ -174,11 +155,23 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
     };
 
     const handleCategoryChange = (catName: string) => {
+        const params = new URLSearchParams(window.location.search);
         if (catName === "Todos") {
-            router.push("/");
+            params.delete('category');
         } else {
-            router.push(`/?category=${catName.toLowerCase()}`);
+            params.set('category', catName.toLowerCase());
         }
+        router.push(`/?${params.toString()}`);
+    };
+
+    const handleTypeChange = (typeKey: string) => {
+        const params = new URLSearchParams(window.location.search);
+        if (typeKey === "Todos") {
+            params.delete('type');
+        } else {
+            params.set('type', typeKey);
+        }
+        router.push(`/?${params.toString()}`);
     };
 
     return (
@@ -211,24 +204,10 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
                 </p>
 
                 <div className="relative mt-2">
-                    <div className="flex items-center gap-1 mb-3 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg w-fit">
-                        <button
-                            onClick={() => { setSearchType('posts'); setPage(0); }}
-                            className={`px-6 text-xs font-bold uppercase tracking-widest py-2 rounded-md transition-all ${searchType === 'posts' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
-                        >
-                            Posts
-                        </button>
-                        <button
-                            onClick={() => { setSearchType('users'); setPage(0); }}
-                            className={`px-6 text-xs font-bold uppercase tracking-widest py-2 rounded-md transition-all ${searchType === 'users' ? "bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
-                        >
-                            Usuarios
-                        </button>
-                    </div>
                     <div className="relative">
                         <input
                             type="text"
-                            placeholder={searchType === 'posts' ? "Buscar publicaciones..." : "Buscar usuarios..."}
+                            placeholder="Buscar publicaciones..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="w-full h-11 px-4 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all text-sm"
@@ -245,8 +224,30 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
                 </div>
 
                 {/* Filters and Toggles Row */}
-                {searchType === 'posts' && (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2">
+                <div className="flex flex-col gap-4 mt-2">
+                    {/* Type Row */}
+                    <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+                        {[
+                            { id: 'Todos', label: 'Todo' },
+                            { id: 'discussion', label: '💬 Discusiones' },
+                            { id: 'question', label: '🟧 Preguntas' },
+                            { id: 'note', label: '🟪 Notas' },
+                            { id: 'resource', label: '🟦 Recursos' }
+                        ].map((t) => (
+                            <button
+                                key={t.id}
+                                onClick={() => handleTypeChange(t.id)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap border ${selectedType === t.id
+                                    ? "bg-zinc-900 border-zinc-900 text-white dark:bg-white dark:border-white dark:text-zinc-900 shadow-md"
+                                    : "bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:border-zinc-300 dark:bg-zinc-900/50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800/80"
+                                    }`}
+                            >
+                                {t.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-zinc-100 dark:border-zinc-800 pt-4">
                         {/* Categories */}
                         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide flex-1">
                             <button
@@ -296,7 +297,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
                             )}
                         </div>
                     </div>
-                )}
+                </div>
             </section>
 
             {/* Posts List */}
@@ -309,28 +310,6 @@ export default function FeedManager({ initialPosts, categories, categoryParam }:
                     [1, 2, 3, 4, 5, 6].map((i) => (
                         <div key={i} className="h-64 w-full animate-pulse bg-zinc-100 dark:bg-zinc-900 rounded-xl" />
                     ))
-                ) : searchType === 'users' ? (
-                    users.length > 0 ? (
-                        users.map(u => (
-                            <Link key={u.id} href={`/profile/${u.username}`} className="flex items-center gap-4 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors shadow-sm">
-                                <div className="h-16 w-16 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-xl font-bold border border-zinc-300 dark:border-zinc-700">
-                                    {u.avatar_url ? <img src={u.avatar_url} className="h-full w-full object-cover" /> : u.username[0].toUpperCase()}
-                                </div>
-                                <div className="flex flex-col">
-                                    <span className="font-bold text-lg">{u.username}</span>
-                                    <span className="text-zinc-500 text-sm">Miembro desde {new Date(u.created_at).toLocaleDateString()}</span>
-                                </div>
-                            </Link>
-                        ))
-                    ) : (
-                        <div className="col-span-1 md:col-span-2 xl:col-span-3 py-20 flex flex-col items-center justify-center text-center gap-4 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl">
-                            <Users size={32} className="text-zinc-300 dark:text-zinc-700" />
-                            <div>
-                                <p className="font-bold text-lg text-zinc-900 dark:text-white">Agrega un parámetro de búsqueda</p>
-                                <p className="text-zinc-500 text-sm mt-1">Escribe arriba para encontrar usuarios en la plataforma.</p>
-                            </div>
-                        </div>
-                    )
                 ) : posts.length > 0 ? (
                     posts.map((post) => (
                         <PostCard key={post.id} post={post} />
