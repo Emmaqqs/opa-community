@@ -11,15 +11,28 @@ export async function GET(request: Request) {
     const limit = parseInt(searchParams.get("limit") || "10");
 
     // Query Builder
+    let selectQuery = `
+        *,
+        profiles:user_id (*),
+        votes(*)
+    `;
+
+    // Only add inner join for categories if we need to filter, 
+    // otherwise just fetch them normally to show on the card.
+    if (category && category !== "Todos") {
+        selectQuery += `, categories:post_categories!inner(categories!inner(*))`;
+    } else {
+        selectQuery += `, categories:post_categories(categories(*))`;
+    }
+
     let query = supabase
         .from('posts')
-        .select(`
-            *,
-            profiles:user_id (*),
-            categories:post_categories(categories(*)),
-            votes(*)
-        `)
+        .select(selectQuery)
         .eq('is_deleted', false);
+
+    if (category && category !== "Todos") {
+        query = query.eq('categories.categories.name', category);
+    }
 
     // Follower Feed explicitly forces "new" sort behavior
     const isNewSort = sort === 'new' || !!follower;
@@ -54,9 +67,8 @@ export async function GET(request: Request) {
     }
 
     // Category Filter (Server-side)
-    // Note: This is tricky with many-to-many. 
-    // We'll keep it simple for now or filter in JS if needed, 
-    // but the user wanted technical pro features.
+    // Now done natively via inner join in Supabase
+    // so pagination will accurately grab 10 matching posts.
 
     // Pagination
     const from = page * limit;
@@ -81,11 +93,6 @@ export async function GET(request: Request) {
             score
         };
     });
-
-    // If category is provided, filter in memory if SQL join filtering is too complex for this one-shot
-    if (category && category !== "Todos") {
-        posts = posts.filter(p => p.categories?.some((c: any) => c.name.toLowerCase() === category.toLowerCase()));
-    }
 
     return NextResponse.json(posts);
 }

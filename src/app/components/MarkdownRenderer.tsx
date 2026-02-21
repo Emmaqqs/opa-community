@@ -9,6 +9,7 @@ import DOMPurify from "isomorphic-dompurify";
 import { authService } from "@/lib/auth";
 import TikTokEmbed from "./TikTokEmbed";
 import { visit } from "unist-util-visit";
+import { memo } from "react";
 
 interface MarkdownRendererProps {
     content: string;
@@ -60,7 +61,7 @@ function remarkMentions() {
     };
 }
 
-export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
+const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRendererProps) {
     // Helper to slugify text for IDs
     const slugify = (text: string) => {
         return text
@@ -228,4 +229,6 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
             </ReactMarkdown>
         </div>
     );
-}
+});
+
+export default MarkdownRenderer;
