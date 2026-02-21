@@ -1,29 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 export default function TikTokEmbed({ url }: { url: string }) {
     const [videoId, setVideoId] = useState<string | null>(null);
     const [error, setError] = useState(false);
 
     useEffect(() => {
-        // Try to match a standard TikTok video ID first (usually 18+ digits)
-        const fullMatch = url.match(/tiktok\.com\/(?:.*\/video\/|@[\w.-]+\/video\/)?(\d{15,})/);
-        if (fullMatch && fullMatch[1]) {
-            setVideoId(fullMatch[1]);
-            return;
-        }
-
-        // If it's a shortlink (vt.tiktok.com) we need to resolve it via API
-        const fetchVideoId = async () => {
+        const fetchEmbed = async () => {
             try {
                 const res = await fetch(`/api/oembed/tiktok?url=${encodeURIComponent(url)}`);
                 if (!res.ok) throw new Error("Failed to fetch oEmbed");
                 const data = await res.json();
 
-                // embed_product_id is the real video ID
+                // Get the real video ID from TikTok's oEmbed response
                 if (data.embed_product_id) {
                     setVideoId(data.embed_product_id);
+                } else if (data.html) {
+                    // Fallback to searching the html for the video ID if embed_product_id is missing
+                    const match = data.html.match(/video\/(\d+)/) || data.html.match(/data-video-id="(\d+)"/);
+                    if (match) {
+                        setVideoId(match[1]);
+                    } else {
+                        setError(true);
+                    }
                 } else {
                     setError(true);
                 }
@@ -33,7 +33,7 @@ export default function TikTokEmbed({ url }: { url: string }) {
             }
         };
 
-        fetchVideoId();
+        fetchEmbed();
     }, [url]);
 
     if (error) {
@@ -57,14 +57,13 @@ export default function TikTokEmbed({ url }: { url: string }) {
     }
 
     return (
-        <span className="block w-full flex justify-center my-6">
+        <span className="block w-full flex justify-center my-6 relative">
             <iframe
-                src={`https://www.tiktok.com/embed/v2/${videoId}`}
-                style={{ width: '100%', maxWidth: '325px', height: '580px' }}
+                src={`https://www.tiktok.com/embed/v2/${videoId}?lang=es-ES&theme=dark`}
+                className="w-full max-w-[325px] h-[580px] sm:h-[650px] md:h-[720px] rounded-xl overflow-hidden bg-black shadow-sm"
                 frameBorder="0"
-                allow="fullscreen"
-                className="rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 bg-black"
-            ></iframe>
+                allow="autoplay; fullscreen; picture-in-picture"
+            />
         </span>
     );
 }

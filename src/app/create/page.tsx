@@ -18,6 +18,7 @@ export default function CreatePostPage() {
     const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
+    const [isQuestion, setIsQuestion] = useState(false);
 
     // New Category State
     const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -57,7 +58,8 @@ export default function CreatePostPage() {
         const draft = {
             title,
             content,
-            selectedCategories
+            selectedCategories,
+            isQuestion
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
         setAlertState({ message: "Borrador guardado localmente en tu navegador." });
@@ -93,7 +95,8 @@ export default function CreatePostPage() {
                     title,
                     content,
                     user_id: user.id,
-                    category_ids: selectedCategories
+                    category_ids: selectedCategories,
+                    is_question: isQuestion
                 })
             });
 
@@ -194,6 +197,21 @@ export default function CreatePostPage() {
                         placeholder="Ej: Cómo configurar Docker para Node.js"
                         className="w-full h-14 px-0 text-3xl font-bold bg-transparent border-b border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-500 dark:focus:border-zinc-400 transition-all placeholder:text-zinc-200 dark:placeholder:text-zinc-800"
                     />
+                </div>
+
+                {/* Mark as Question Toggle */}
+                <div className="flex items-center gap-4 bg-zinc-50 dark:bg-zinc-900/30 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                    <button
+                        type="button"
+                        onClick={() => setIsQuestion(!isQuestion)}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 dark:focus:ring-offset-black ${isQuestion ? 'bg-zinc-900 dark:bg-white' : 'bg-zinc-200 dark:bg-zinc-800'}`}
+                    >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white dark:bg-zinc-900 transition-transform ${isQuestion ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                    <div className="flex flex-col">
+                        <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Es una pregunta</span>
+                        <span className="text-xs text-zinc-500">Permite que los usuarios ofrezcan soluciones y puedas marcar una como Respuesta Aceptada.</span>
+                    </div>
                 </div>
 
                 {/* Categories Selection */}

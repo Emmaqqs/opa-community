@@ -16,7 +16,7 @@ export async function GET(
             *,
             profiles:user_id (*),
             categories:post_categories(categories(*)),
-            comments(*, profiles:user_id(*)),
+            comments!post_id(*, profiles:user_id(*)),
             votes(*)
         `);
 
@@ -29,7 +29,8 @@ export async function GET(
     const { data: post, error } = await query.eq('is_deleted', false).single();
 
     if (error || !post) {
-        return NextResponse.json({ error: "Post not found" }, { status: 404 });
+        console.error("Supabase Error fetched on api/posts/[id]:", error);
+        return NextResponse.json({ error: "Post not found", details: error }, { status: 404 });
     }
 
     // Process data to flatten categories and calculate score

@@ -127,7 +127,7 @@ export default function Navbar() {
                         <Link href="/" className="text-sm font-bold text-zinc-500 hover:text-black dark:hover:text-white transition-colors">Feed</Link>
                     </div>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2 sm:gap-4">
                     {user ? (
                         <>
                             <Link

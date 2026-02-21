@@ -9,6 +9,7 @@ import DOMPurify from "isomorphic-dompurify";
 import { authService } from "@/lib/auth";
 import TikTokEmbed from "./TikTokEmbed";
 import { visit } from "unist-util-visit";
+import { memo } from "react";
 
 interface MarkdownRendererProps {
     content: string;
@@ -60,7 +61,7 @@ function remarkMentions() {
     };
 }
 
-export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
+const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRendererProps) {
     // Helper to slugify text for IDs
     const slugify = (text: string) => {
         return text
@@ -178,7 +179,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
                             if (href.match(/\.(mp4|webm|ogg)(?:[?#].*)?$/i)) {
                                 return (
                                     <span className="block w-full my-6 rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800 bg-black flex justify-center">
-                                        <video controls className="w-full max-h-[600px] object-contain">
+                                        <video controls className="w-full max-h-[400px] sm:max-h-[600px] object-contain">
                                             <source src={href} />
                                             Tu navegador no soporta el tag de video.
                                         </video>
@@ -228,4 +229,6 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
             </ReactMarkdown>
         </div>
     );
-}
+});
+
+export default MarkdownRenderer;

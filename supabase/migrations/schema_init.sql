@@ -88,6 +88,12 @@ create table follows (
   primary key (follower_id, following_id)
 );
 
+-- Agregar la bandera para saber si un post es pregunta
+ALTER TABLE posts ADD COLUMN is_question BOOLEAN DEFAULT FALSE;
+
+-- Agregar la referencia al comentario que ganó como mejor respuesta
+ALTER TABLE posts ADD COLUMN accepted_answer_id UUID REFERENCES comments(id) ON DELETE SET NULL;
+
 -- 3. ROW LEVEL SECURITY (RLS)
 
 alter table profiles enable row level security;
