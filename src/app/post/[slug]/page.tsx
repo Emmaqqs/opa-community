@@ -9,7 +9,7 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3, CheckCircle, HelpCircle, CheckCircle2 } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3, CheckCircle, HelpCircle, CheckCircle2, FileText, Link as LinkIcon, MessageCircle } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 import MentionTextarea from "@/app/components/MentionTextarea";
@@ -591,10 +591,20 @@ date: ${new Date(post.created_at).toISOString()}
                 <div className={`flex-1 flex flex-col gap-8 ${isZenMode ? "max-w-2xl" : "max-w-4xl"}`}>
                     <header className="flex flex-col gap-6">
                         <div className="flex flex-wrap gap-2 items-center">
-                            {post.is_question && (
+                            {post.post_type === 'question' && (
                                 <span className={`flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border ${post.accepted_answer_id ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200 dark:border-orange-800'}`}>
                                     {post.accepted_answer_id ? <CheckCircle2 size={12} /> : <HelpCircle size={12} />}
                                     {post.accepted_answer_id ? 'Resuelta' : 'Pregunta'}
+                                </span>
+                            )}
+                            {post.post_type === 'note' && (
+                                <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800">
+                                    <FileText size={12} /> Nota
+                                </span>
+                            )}
+                            {post.post_type === 'resource' && (
+                                <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800">
+                                    <LinkIcon size={12} /> Recurso
                                 </span>
                             )}
                             {post.categories?.map((cat) => (
@@ -696,7 +706,7 @@ date: ${new Date(post.created_at).toISOString()}
                                             setReplyingTo={setReplyingTo}
                                             onAlert={(msg) => setAlertState({ message: msg })}
                                             isPostAuthor={user?.id === post.user_id}
-                                            isQuestion={post.is_question}
+                                            isQuestion={post.post_type === 'question'}
                                             acceptedAnswerId={post.accepted_answer_id}
                                             onAcceptAnswer={handleAcceptAnswer}
                                         />
@@ -707,7 +717,7 @@ date: ${new Date(post.created_at).toISOString()}
                             </div>
 
                             {/* Comment Input */}
-                            {!post.accepted_answer_id ? (
+                            {!post.accepted_answer_id || post.post_type !== 'question' ? (
                                 <div className="mt-8 flex flex-col gap-3">
                                     <MentionTextarea
                                         placeholder={user ? "Añade un comentario..." : "Inicia sesión para comentar"}

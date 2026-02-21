@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Category } from "@/lib/types";
 import MarkdownRenderer from "@/app/components/MarkdownRenderer";
 import MentionTextarea from "@/app/components/MentionTextarea";
-import { Eye, Edit3, Plus } from "lucide-react";
+import { Eye, Edit3, Plus, MessageCircle, HelpCircle, FileText, Link as LinkIcon } from "lucide-react";
 import { authService } from "@/lib/auth";
 import Modal from "@/app/components/Modal";
 
@@ -18,7 +18,7 @@ export default function CreatePostPage() {
     const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
-    const [isQuestion, setIsQuestion] = useState(false);
+    const [postType, setPostType] = useState<'discussion' | 'question' | 'note' | 'resource'>('discussion');
 
     // New Category State
     const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -59,7 +59,7 @@ export default function CreatePostPage() {
             title,
             content,
             selectedCategories,
-            isQuestion
+            postType
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
         setAlertState({ message: "Borrador guardado localmente en tu navegador." });
@@ -96,7 +96,7 @@ export default function CreatePostPage() {
                     content,
                     user_id: user.id,
                     category_ids: selectedCategories,
-                    is_question: isQuestion
+                    post_type: postType
                 })
             });
 
@@ -199,18 +199,56 @@ export default function CreatePostPage() {
                     />
                 </div>
 
-                {/* Mark as Question Toggle */}
-                <div className="flex items-center gap-4 bg-zinc-50 dark:bg-zinc-900/30 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800">
-                    <button
-                        type="button"
-                        onClick={() => setIsQuestion(!isQuestion)}
-                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 dark:focus:ring-offset-black ${isQuestion ? 'bg-zinc-900 dark:bg-white' : 'bg-zinc-200 dark:bg-zinc-800'}`}
-                    >
-                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white dark:bg-zinc-900 transition-transform ${isQuestion ? 'translate-x-6' : 'translate-x-1'}`} />
-                    </button>
-                    <div className="flex flex-col">
-                        <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Es una pregunta</span>
-                        <span className="text-xs text-zinc-500">Permite que los usuarios ofrezcan soluciones y puedas marcar una como Respuesta Aceptada.</span>
+                {/* Post Type Selection */}
+                <div className="flex flex-col gap-4">
+                    <span className="text-sm font-bold uppercase tracking-wider text-zinc-500">
+                        Tipo de publicación
+                    </span>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <button
+                            type="button"
+                            onClick={() => setPostType('discussion')}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'discussion' ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                        >
+                            <MessageCircle size={24} className={postType === 'discussion' ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-500"} />
+                            <div>
+                                <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Discusión</h3>
+                                <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Conversación abierta y libre con la comunidad.</p>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPostType('question')}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'question' ? 'bg-orange-50 dark:bg-orange-900/20 border-orange-500 dark:border-orange-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                        >
+                            <HelpCircle size={24} className={postType === 'question' ? "text-orange-500" : "text-zinc-500"} />
+                            <div>
+                                <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Pregunta</h3>
+                                <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Busca ayuda, puedes marcar y fijar una respuesta aceptada.</p>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPostType('note')}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'note' ? 'bg-purple-50 dark:bg-purple-900/20 border-purple-500 dark:border-purple-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                        >
+                            <FileText size={24} className={postType === 'note' ? "text-purple-500" : "text-zinc-500"} />
+                            <div>
+                                <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Nota / Wiki</h3>
+                                <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Crear documentación interna, guías o minutas.</p>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPostType('resource')}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'resource' ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-500 dark:border-blue-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                        >
+                            <LinkIcon size={24} className={postType === 'resource' ? "text-blue-500" : "text-zinc-500"} />
+                            <div>
+                                <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Recurso</h3>
+                                <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Compartir un recurso útil, herramienta o enlace.</p>
+                            </div>
+                        </button>
                     </div>
                 </div>
 
