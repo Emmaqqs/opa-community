@@ -3,9 +3,8 @@
 import { useEffect, useState, useRef } from "react";
 
 export default function TikTokEmbed({ url }: { url: string }) {
-    const [html, setHtml] = useState<string | null>(null);
+    const [videoId, setVideoId] = useState<string | null>(null);
     const [error, setError] = useState(false);
-    const containerRef = useRef<HTMLSpanElement>(null);
 
     useEffect(() => {
         const fetchEmbed = async () => {
@@ -14,8 +13,17 @@ export default function TikTokEmbed({ url }: { url: string }) {
                 if (!res.ok) throw new Error("Failed to fetch oEmbed");
                 const data = await res.json();
 
-                if (data.html) {
-                    setHtml(data.html);
+                // Get the real video ID from TikTok's oEmbed response
+                if (data.embed_product_id) {
+                    setVideoId(data.embed_product_id);
+                } else if (data.html) {
+                    // Fallback to searching the html for the video ID if embed_product_id is missing
+                    const match = data.html.match(/video\/(\d+)/) || data.html.match(/data-video-id="(\d+)"/);
+                    if (match) {
+                        setVideoId(match[1]);
+                    } else {
+                        setError(true);
+                    }
                 } else {
                     setError(true);
                 }
@@ -28,21 +36,6 @@ export default function TikTokEmbed({ url }: { url: string }) {
         fetchEmbed();
     }, [url]);
 
-    useEffect(() => {
-        if (html && containerRef.current) {
-            // Reload TikTok widget script if it already exists, or inject it
-            if ((window as any).tiktokEmbed) {
-                // @ts-ignore
-                window.tiktokEmbed.load();
-            } else if (!document.querySelector('script[src="https://www.tiktok.com/embed.js"]')) {
-                const script = document.createElement("script");
-                script.src = "https://www.tiktok.com/embed.js";
-                script.async = true;
-                document.body.appendChild(script);
-            }
-        }
-    }, [html]);
-
     if (error) {
         return (
             <span className="block w-full flex justify-center my-6">
@@ -53,7 +46,7 @@ export default function TikTokEmbed({ url }: { url: string }) {
         );
     }
 
-    if (!html) {
+    if (!videoId) {
         return (
             <span className="block w-full flex justify-center my-6">
                 <span className="block w-full max-w-[325px] h-[580px] bg-zinc-100 dark:bg-zinc-900 animate-pulse rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 flex items-center justify-center">
@@ -64,10 +57,13 @@ export default function TikTokEmbed({ url }: { url: string }) {
     }
 
     return (
-        <span 
-            ref={containerRef}
-            className="block w-full flex justify-center my-6 tiktok-embed-container"
-            dangerouslySetInnerHTML={{ __html: html }}
-        />
+        <span className="block w-full flex justify-center my-6 relative">
+            <iframe
+                src={`https://www.tiktok.com/embed/v2/${videoId}?lang=es-ES&theme=dark`}
+                className="w-full max-w-[325px] h-[580px] sm:h-[650px] md:h-[720px] rounded-xl overflow-hidden bg-black shadow-sm"
+                frameBorder="0"
+                allow="autoplay; fullscreen; picture-in-picture"
+            />
+        </span>
     );
 }

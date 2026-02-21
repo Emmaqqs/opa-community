@@ -15,6 +15,8 @@ export interface Post {
     vote_score: number;
     created_at: string;
     updated_at: string;
+    is_question?: boolean;
+    accepted_answer_id?: string | null;
     // Join data
     profiles?: Profile;
     categories?: Category[];
@@ -37,6 +39,7 @@ export interface Comment {
     content: string;
     is_deleted: boolean;
     created_at: string;
+    is_accepted?: boolean;
     // Join data
     profiles?: Profile;
 }

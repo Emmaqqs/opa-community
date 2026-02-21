@@ -103,7 +103,7 @@ export async function POST(request: Request) {
     const supabaseServer = createServerClient(token);
 
     const body = await request.json();
-    const { title, content, user_id, category_ids } = body;
+    const { title, content, user_id, category_ids, is_question } = body;
 
     if (!title || !content || !user_id || !category_ids) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
         // 1. Insert the post
         const { data: post, error: postError } = await supabaseServer
             .from('posts')
-            .insert([{ title, content, user_id }])
+            .insert([{ title, content, user_id, is_question: !!is_question }])
             .select()
             .single();
 

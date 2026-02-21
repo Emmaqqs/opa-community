@@ -179,7 +179,7 @@ const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRen
                             if (href.match(/\.(mp4|webm|ogg)(?:[?#].*)?$/i)) {
                                 return (
                                     <span className="block w-full my-6 rounded-xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800 bg-black flex justify-center">
-                                        <video controls className="w-full max-h-[600px] object-contain">
+                                        <video controls className="w-full max-h-[400px] sm:max-h-[600px] object-contain">
                                             <source src={href} />
                                             Tu navegador no soporta el tag de video.
                                         </video>

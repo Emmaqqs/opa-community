@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Post } from "@/lib/types";
-import { Clock, MessageSquare, ChevronUp, ChevronDown, Play } from "lucide-react";
+import { Clock, MessageSquare, ChevronUp, ChevronDown, Play, HelpCircle, CheckCircle2 } from "lucide-react";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
 import { useState, useEffect } from "react";
 import { authService, User } from "@/lib/auth";
@@ -94,7 +94,7 @@ export default function PostCard({ post }: PostCardProps) {
                 href={`/post/${post.slug || post.id}`}
                 className="group flex flex-col h-full bg-white dark:bg-zinc-950 rounded-3xl border border-zinc-200 dark:border-zinc-800 transition-all hover:border-zinc-400 dark:hover:border-zinc-600 hover:shadow-2xl hover:shadow-zinc-500/5 active:scale-[0.99]"
             >
-                <div className="flex flex-1 p-6 gap-6">
+                <div className="flex flex-1 p-4 sm:p-6 gap-3 sm:gap-6">
                     {/* Voting Column */}
                     <div className="flex flex-col items-center gap-1">
                         <button
@@ -116,7 +116,13 @@ export default function PostCard({ post }: PostCardProps) {
 
                     <div className="flex flex-col flex-1 gap-4 min-w-0">
                         <div className="flex flex-col gap-2">
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2 items-center">
+                                {post.is_question && (
+                                    <span className={`flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${post.accepted_answer_id ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'}`}>
+                                        {post.accepted_answer_id ? <CheckCircle2 size={12} /> : <HelpCircle size={12} />}
+                                        {post.accepted_answer_id ? 'Resuelta' : 'Pregunta'}
+                                    </span>
+                                )}
                                 {post.categories?.map((cat) => (
                                     <span key={cat.id} className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
                                         {cat.name}

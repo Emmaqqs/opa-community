@@ -6,9 +6,10 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | string[] | undefined }
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  const category = (typeof searchParams?.category === 'string') ? searchParams.category : undefined;
+  const resolvedSearchParams = await searchParams;
+  const category = (typeof resolvedSearchParams?.category === 'string') ? resolvedSearchParams.category : undefined;
 
   // 1. Fetch Categories
   const { data: categories } = await supabase

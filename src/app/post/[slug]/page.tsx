@@ -9,7 +9,7 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3 } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3, CheckCircle, HelpCircle, CheckCircle2 } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 import MentionTextarea from "@/app/components/MentionTextarea";
@@ -25,9 +25,13 @@ interface CommentItemProps {
     replyingTo: string | null;
     setReplyingTo: (id: string | null) => void;
     onAlert: (message: string) => void;
+    isPostAuthor?: boolean;
+    isQuestion?: boolean;
+    acceptedAnswerId?: string | null;
+    onAcceptAnswer?: (id: string) => Promise<void>;
 }
 
-function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete, replyingTo, setReplyingTo, onAlert }: CommentItemProps) {
+function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete, replyingTo, setReplyingTo, onAlert, isPostAuthor, isQuestion, acceptedAnswerId, onAcceptAnswer }: CommentItemProps) {
 
     const [replyContent, setReplyContent] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -46,10 +50,19 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
         }
     };
 
+    const isAccepted = acceptedAnswerId === comment.id;
+
     return (
         <div className={`flex flex-col ${level > 0 ? "ml-4 sm:ml-10 border-l-2 border-zinc-200 dark:border-zinc-800/60 pl-4 sm:pl-8 pb-2" : "gap-4"}`}>
-            <div className="flex flex-col gap-3 p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800/50 relative">
-                <Link href={`/profile/${comment.profiles?.username}`} className="flex items-center gap-2 text-sm hover:underline hover:text-blue-500 w-fit">
+            <div className={`flex flex-col gap-3 p-5 rounded-2xl border transition-all relative ${isAccepted ? 'bg-green-50/50 dark:bg-green-900/10 border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.1)]' : 'bg-zinc-50 dark:bg-zinc-900/30 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/50'}`}>
+                {isAccepted && (
+                    <div className="absolute -top-3 left-6 bg-green-500 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full flex items-center gap-1 shadow-sm">
+                        <CheckCircle size={12} />
+                        Solución Aceptada
+                    </div>
+                )}
+
+                <Link href={`/profile/${comment.profiles?.username}`} className="flex items-center gap-2 text-sm hover:underline hover:text-blue-500 w-fit mt-1">
                     <div className="h-6 w-6 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold">
                         {comment.profiles?.avatar_url ? (
                             <img src={comment.profiles.avatar_url} alt={comment.profiles.username} className="h-full w-full object-cover" />
@@ -61,13 +74,23 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
                     <span className="text-zinc-400 text-xs no-underline">{new Date(comment.created_at).toLocaleDateString()}</span>
                 </Link>
                 <MarkdownRenderer content={comment.content} />
-                <div className="flex items-center gap-4 mt-1">
-                    <button
-                        onClick={() => user ? setReplyingTo(isReplying ? null : comment.id) : onAlert("Inicia sesión para responder")}
-                        className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
-                    >
-                        {isReplying ? "Cancelar" : "Responder"}
-                    </button>
+                <div className="flex items-center gap-4 mt-2">
+                    {!acceptedAnswerId && (
+                        <button
+                            onClick={() => user ? setReplyingTo(isReplying ? null : comment.id) : onAlert("Inicia sesión para responder")}
+                            className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                        >
+                            {isReplying ? "Cancelar" : "Responder"}
+                        </button>
+                    )}
+                    {isQuestion && isPostAuthor && !acceptedAnswerId && level === 0 && (
+                        <button
+                            onClick={() => onAcceptAnswer && onAcceptAnswer(comment.id)}
+                            className="text-[10px] font-bold uppercase tracking-widest text-green-600 dark:text-green-400 hover:text-green-700 dark:hover:text-green-300 transition-colors flex items-center gap-1"
+                        >
+                            ✓ Marcar como Solución
+                        </button>
+                    )}
                     {user?.id === comment.user_id && (
                         <button
                             onClick={() => onDelete(comment.id)}
@@ -111,6 +134,10 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
                             replyingTo={replyingTo}
                             setReplyingTo={setReplyingTo}
                             onAlert={onAlert}
+                            isPostAuthor={isPostAuthor}
+                            isQuestion={isQuestion}
+                            acceptedAnswerId={acceptedAnswerId}
+                            onAcceptAnswer={onAcceptAnswer}
                         />
                     ))}
                 </div>
@@ -417,6 +444,38 @@ date: ${new Date(post.created_at).toISOString()}
         });
     };
 
+    const handleAcceptAnswer = async (commentId: string) => {
+        setAlertState({
+            message: "¿Marcar este comentario como la solución definitiva? Esto cerrará la discusión.",
+            onConfirm: async () => {
+                try {
+                    const token = await authService.getToken();
+                    const res = await fetch(`/api/posts/${post!.id}/accept-answer`, {
+                        method: "POST",
+                        headers: {
+                            "Authorization": `Bearer ${token}`,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ comment_id: commentId })
+                    });
+
+                    if (!res.ok) {
+                        const data = await res.json().catch(() => ({}));
+                        throw new Error(data.error || "Error al aceptar la respuesta");
+                    }
+
+                    setPost({
+                        ...post!,
+                        accepted_answer_id: commentId
+                    });
+                } catch (err: any) {
+                    console.error(err);
+                    setAlertState({ message: err.message || "Error al aceptar respuesta." });
+                }
+            }
+        });
+    };
+
     if (loading) {
         return (
             <div className="flex flex-col gap-8 animate-pulse container-narrow">
@@ -437,7 +496,15 @@ date: ${new Date(post.created_at).toISOString()}
     }
 
     const readingTime = calculateReadingTime(post.content);
-    const rootComments = post.comments.filter(c => !c.parent_id);
+
+    // Sort root comments to show accepted answer first
+    const rootComments = post.comments
+        .filter(c => !c.parent_id)
+        .sort((a, b) => {
+            if (a.id === post.accepted_answer_id) return -1;
+            if (b.id === post.accepted_answer_id) return 1;
+            return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
 
     return (
         <div className={`flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 ${isZenMode ? "max-w-3xl mx-auto" : ""}`}>
@@ -500,7 +567,7 @@ date: ${new Date(post.created_at).toISOString()}
                 </button>
             )}
 
-            <div className={`flex gap-16 ${isZenMode ? "justify-center" : ""}`}>
+            <div className={`flex gap-0 sm:gap-8 lg:gap-16 ${isZenMode ? "justify-center" : ""}`}>
                 {/* Voting Sidebar (Static on Desktop) */}
                 <div className="hidden sm:flex flex-col items-center gap-2 pt-16">
                     <button
@@ -523,7 +590,13 @@ date: ${new Date(post.created_at).toISOString()}
                 {/* Main Content */}
                 <div className={`flex-1 flex flex-col gap-8 ${isZenMode ? "max-w-2xl" : "max-w-4xl"}`}>
                     <header className="flex flex-col gap-6">
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-2 items-center">
+                            {post.is_question && (
+                                <span className={`flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border ${post.accepted_answer_id ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200 dark:border-orange-800'}`}>
+                                    {post.accepted_answer_id ? <CheckCircle2 size={12} /> : <HelpCircle size={12} />}
+                                    {post.accepted_answer_id ? 'Resuelta' : 'Pregunta'}
+                                </span>
+                            )}
                             {post.categories?.map((cat) => (
                                 <Link
                                     key={cat.id}
@@ -622,6 +695,10 @@ date: ${new Date(post.created_at).toISOString()}
                                             replyingTo={replyingTo}
                                             setReplyingTo={setReplyingTo}
                                             onAlert={(msg) => setAlertState({ message: msg })}
+                                            isPostAuthor={user?.id === post.user_id}
+                                            isQuestion={post.is_question}
+                                            acceptedAnswerId={post.accepted_answer_id}
+                                            onAcceptAnswer={handleAcceptAnswer}
                                         />
                                     ))
                                 ) : (
@@ -630,22 +707,30 @@ date: ${new Date(post.created_at).toISOString()}
                             </div>
 
                             {/* Comment Input */}
-                            <div className="mt-8 flex flex-col gap-3">
-                                <MentionTextarea
-                                    placeholder={user ? "Añade un comentario..." : "Inicia sesión para comentar"}
-                                    disabled={!user || submittingComment}
-                                    value={commentContent}
-                                    onChange={(val) => setCommentContent(val)}
-                                    className="w-full min-h-[100px] p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all resize-none text-sm disabled:opacity-50"
-                                />
-                                <button
-                                    onClick={() => handleComment()}
-                                    disabled={!user || submittingComment || !commentContent.trim()}
-                                    className="self-end px-6 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-lg text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
-                                >
-                                    {submittingComment ? "Enviando..." : "Comentar"}
-                                </button>
-                            </div>
+                            {!post.accepted_answer_id ? (
+                                <div className="mt-8 flex flex-col gap-3">
+                                    <MentionTextarea
+                                        placeholder={user ? "Añade un comentario..." : "Inicia sesión para comentar"}
+                                        disabled={!user || submittingComment}
+                                        value={commentContent}
+                                        onChange={(val) => setCommentContent(val)}
+                                        className="w-full min-h-[100px] p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all resize-none text-sm disabled:opacity-50"
+                                    />
+                                    <button
+                                        onClick={() => handleComment()}
+                                        disabled={!user || submittingComment || !commentContent.trim()}
+                                        className="self-end px-6 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-lg text-sm font-bold hover:opacity-90 transition-opacity disabled:opacity-50"
+                                    >
+                                        {submittingComment ? "Enviando..." : "Comentar"}
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="mt-10 p-6 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex flex-col items-center justify-center text-center gap-2">
+                                    <CheckCircle size={24} className="text-green-500" />
+                                    <span className="font-bold text-zinc-900 dark:text-zinc-100">Discusión Cerrada</span>
+                                    <span className="text-sm text-zinc-500">El autor ha marcado una solución a esta pregunta.</span>
+                                </div>
+                            )}
                         </section>
                     </div>
                 </div>
