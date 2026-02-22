@@ -150,8 +150,8 @@ export default function PostCard({ post }: PostCardProps) {
                         <div className="flex flex-col gap-2">
                             <div className="flex flex-wrap gap-2 items-center mb-1">
                                 {post.post_type === 'discussion' && (
-                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 shadow-sm">
-                                        <MessageCircle size={12} /> Discusión
+                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30 shadow-sm">
+                                        <MessageCircle size={12} className="text-rose-600 dark:text-rose-400" /> Discusión
                                     </span>
                                 )}
                                 {post.post_type === 'question' && (
