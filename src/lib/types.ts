@@ -22,6 +22,7 @@ export interface Post {
     categories?: Category[];
     votes?: Vote[];
     score?: number;
+    comments_count?: number;
 }
 
 export interface Category {

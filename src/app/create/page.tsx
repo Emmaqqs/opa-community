@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { Category } from "@/lib/types";
 import MarkdownRenderer from "@/app/components/MarkdownRenderer";
 import MentionTextarea from "@/app/components/MentionTextarea";
-import { Eye, Edit3, Plus, MessageCircle, HelpCircle, FileText, Link as LinkIcon } from "lucide-react";
+import { Eye, Edit3, MessageCircle, HelpCircle, FileText, Link as LinkIcon } from "lucide-react";
 import { authService } from "@/lib/auth";
-import Modal from "@/app/components/Modal";
+import toast from "react-hot-toast";
 
 export default function CreatePostPage() {
     const router = useRouter();
@@ -54,15 +54,34 @@ export default function CreatePostPage() {
         }
     }, []);
 
+    // Auto-save mechanism (every 3 seconds of inactivity)
+    useEffect(() => {
+        if (!title && !content && selectedCategories.length === 0) return;
+
+        const timer = setTimeout(() => {
+            const draft = {
+                title,
+                content,
+                selectedCategories,
+                postType,
+                lastSaved: new Date().toISOString()
+            };
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        }, 3000);
+
+        return () => clearTimeout(timer);
+    }, [title, content, selectedCategories, postType]);
+
     const saveDraft = () => {
         const draft = {
             title,
             content,
             selectedCategories,
-            postType
+            postType,
+            lastSaved: new Date().toISOString()
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-        setAlertState({ message: "Borrador guardado localmente en tu navegador." });
+        toast.success("Borrador guardado localmente en tu navegador.");
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -70,15 +89,13 @@ export default function CreatePostPage() {
         const user = await authService.getUser();
 
         if (!user) {
-            setAlertState({
-                message: "Debes iniciar sesión para publicar.",
-                onConfirm: () => router.push("/login")
-            });
+            toast.error("Debes iniciar sesión para publicar.");
+            router.push("/login");
             return;
         }
 
         if (!title.trim() || !content.trim() || selectedCategories.length === 0) {
-            setAlertState({ message: "Por favor completa todos los campos obligatorios." });
+            toast.error("Por favor completa todos los campos obligatorios.");
             return;
         }
 
@@ -109,7 +126,7 @@ export default function CreatePostPage() {
             }, 2000);
         } catch (error) {
             console.error(error);
-            setAlertState({ message: "Hubo un error al crear la publicación." });
+            toast.error("Hubo un error al crear la publicación.");
         } finally {
             setIsSubmitting(false);
         }
@@ -148,7 +165,7 @@ export default function CreatePostPage() {
             setIsAddingCategory(false);
         } catch (error) {
             console.error(error);
-            setAlertState({ message: "No se pudo crear la categoría." });
+            toast.error("No se pudo crear la categoría.");
         }
     };
 
@@ -422,12 +439,6 @@ export default function CreatePostPage() {
                 </div>
             </form>
 
-            <Modal isOpen={!!alertState} onClose={() => {
-                if (alertState?.onConfirm) alertState.onConfirm();
-                setAlertState(null);
-            }} title="Aviso">
-                {alertState?.message}
-            </Modal>
         </div>
     );
 }

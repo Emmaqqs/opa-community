@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Post } from "@/lib/types";
-import { Clock, MessageSquare, ChevronUp, ChevronDown, Play, HelpCircle, CheckCircle2, FileText, Link as LinkIcon, MessageCircle } from "lucide-react";
+import { Clock, MessageSquare, ChevronUp, ChevronDown, Play, HelpCircle, CheckCircle2, FileText, Link as LinkIcon, MessageCircle, Bookmark } from "lucide-react";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
 import { useState, useEffect } from "react";
 import { authService, User } from "@/lib/auth";
@@ -46,6 +46,24 @@ export default function PostCard({ post }: PostCardProps) {
 
     const router = useRouter();
     const readingTime = calculateReadingTime(post.content);
+
+    const getRelativeTime = (dateStr: string) => {
+        const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto', style: 'short' });
+        const diffDays = Math.round((new Date().getTime() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24));
+        if (diffDays === 0) {
+            const diffHours = Math.round((new Date().getTime() - new Date(dateStr).getTime()) / (1000 * 60 * 60));
+            if (diffHours === 0) {
+                const diffMins = Math.round((new Date().getTime() - new Date(dateStr).getTime()) / (1000 * 60));
+                return rtf.format(-diffMins || 0, 'minute');
+            }
+            return rtf.format(-diffHours, 'hour');
+        }
+        if (diffDays < 7) return rtf.format(-diffDays, 'day');
+        return new Date(dateStr).toLocaleDateString('es');
+    };
+
+    const imgMatch = post.content?.match(/!\[.*?\]\((.*?)\)/);
+    const codeMatch = post.content?.match(/```(?:\w+)?\n([\s\S]*?)```/);
     const [score, setScore] = useState(post.score || 0);
     const [userVote, setUserVote] = useState(0);
     const [user, setUser] = useState<User | null>(null);
@@ -147,41 +165,70 @@ export default function PostCard({ post }: PostCardProps) {
                     </div>
 
                     <div className="flex flex-col flex-1 gap-4 min-w-0">
-                        <div className="flex flex-col gap-2">
-                            <div className="flex flex-wrap gap-2 items-center mb-1">
-                                {post.post_type === 'discussion' && (
-                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30 shadow-sm">
-                                        <MessageCircle size={12} className="text-rose-600 dark:text-rose-400" /> Discusión
-                                    </span>
-                                )}
-                                {post.post_type === 'question' && (
-                                    <span className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md border shadow-sm transition-all duration-300 ${post.accepted_answer_id
-                                        ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30'
-                                        : 'bg-orange-500/10 text-orange-700 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/30'
-                                        }`}>
-                                        {post.accepted_answer_id ? <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" /> : <HelpCircle size={12} className="text-orange-600 dark:text-orange-400" />}
-                                        {post.accepted_answer_id ? '✓ RESUELTA' : '¿ PREGUNTA'}
-                                    </span>
-                                )}
-                                {post.post_type === 'note' && (
-                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-700 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30 shadow-sm">
-                                        <FileText size={12} /> Nota
-                                    </span>
-                                )}
-                                {post.post_type === 'resource' && (
-                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-700 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30 shadow-sm">
-                                        <LinkIcon size={12} /> Recurso
-                                    </span>
-                                )}
-                                {post.categories?.map((cat) => (
-                                    <span key={cat.id} className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-400 bg-white/50 dark:bg-zinc-900/50 backdrop-blur-md px-2.5 py-1 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 shadow-sm">
-                                        {cat.name}
-                                    </span>
-                                ))}
-                            </div>
-                            <h2 className={`text-xl font-black tracking-tight leading-tight transition-all duration-300 truncate ${hoverStyles.title}`}>
+                        {/* Title & Author Meta Row */}
+                        <div className="flex flex-col gap-1.5">
+                            <h2 className={`text-2xl font-black tracking-tighter leading-tight transition-all duration-300 truncate ${hoverStyles.title}`}>
                                 {post.title}
                             </h2>
+                            <div className="flex items-center flex-wrap gap-1.5 text-xs text-zinc-500 font-semibold">
+                                <button
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (post.profiles?.username) {
+                                            router.push(`/profile/${post.profiles.username}`);
+                                        }
+                                    }}
+                                    className="flex items-center gap-1.5 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors"
+                                >
+                                    <div className="h-5 w-5 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-[8px] font-bold text-black dark:text-white">
+                                        {post.profiles?.avatar_url ? (
+                                            <img src={post.profiles.avatar_url} className="w-full h-full object-cover" />
+                                        ) : post.profiles?.username?.[0]?.toUpperCase() || "U"}
+                                    </div>
+                                    <span className="text-zinc-900 dark:text-zinc-300">{post.profiles?.username}</span>
+                                </button>
+                                <span>·</span>
+                                <span>{getRelativeTime(post.created_at)}</span>
+                                <span>·</span>
+                                <div className="flex items-center gap-1">
+                                    <Clock size={10} />
+                                    <span>{readingTime} min de lectura</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Tags & Categories Row */}
+                        <div className="flex flex-wrap gap-2 items-center">
+                            {post.post_type === 'discussion' && (
+                                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-rose-500/10 text-rose-700 border border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30 shadow-sm">
+                                    <MessageCircle size={12} className="text-rose-600 dark:text-rose-400" /> Discusión
+                                </span>
+                            )}
+                            {post.post_type === 'question' && (
+                                <span className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md border shadow-sm transition-all duration-300 ${post.accepted_answer_id
+                                    ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30'
+                                    : 'bg-orange-500/10 text-orange-700 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/30'
+                                    }`}>
+                                    {post.accepted_answer_id ? <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" /> : <HelpCircle size={12} className="text-orange-600 dark:text-orange-400" />}
+                                    {post.accepted_answer_id ? '✓ RESUELTA' : '¿ PREGUNTA'}
+                                </span>
+                            )}
+                            {post.post_type === 'note' && (
+                                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-700 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30 shadow-sm">
+                                    <FileText size={12} /> Nota
+                                </span>
+                            )}
+                            {post.post_type === 'resource' && (
+                                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-700 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30 shadow-sm">
+                                    <LinkIcon size={12} /> Recurso
+                                </span>
+                            )}
+                            {post.categories?.map((cat) => (
+                                <span key={cat.id} className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-400 bg-white/50 dark:bg-zinc-900/50 backdrop-blur-md px-2.5 py-1 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 shadow-sm">
+                                    {cat.name}
+                                </span>
+                            ))}
                         </div>
 
                         {/* Auto-render videos in feed preview! */}
@@ -244,39 +291,34 @@ export default function PostCard({ post }: PostCardProps) {
                             return null;
                         })()}
 
-                        <p className="text-zinc-500 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed break-words font-medium">
-                            {post.content?.replace(/[#_*\[\]]/g, '').replace(/\(http.*?\)/g, '').replace(/`/g, '')}
-                        </p>
+                        {/* Rich Preview Box */}
+                        <div className="flex items-start gap-4 p-3 bg-zinc-50/50 dark:bg-zinc-900/30 rounded-2xl border border-zinc-100 dark:border-zinc-800/80">
+                            <p className="text-zinc-400 dark:text-zinc-500 text-sm line-clamp-2 leading-relaxed break-words font-medium flex-1">
+                                {post.content?.replace(/[#_*\[\]]/g, '').replace(/\(http.*?\)/g, '').replace(/`/g, '') || "Sin contenido..."}
+                            </p>
+                            {imgMatch ? (
+                                <div className="w-16 h-16 rounded-xl overflow-hidden shadow-sm flex-shrink-0 border border-zinc-200 dark:border-zinc-800">
+                                    <img src={imgMatch[1]} className="w-full h-full object-cover" />
+                                </div>
+                            ) : codeMatch ? (
+                                <div className="w-20 h-16 rounded-xl overflow-hidden shadow-sm flex-shrink-0 border border-zinc-200 dark:border-zinc-800 bg-zinc-950 p-2 relative">
+                                    <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-b from-transparent to-zinc-950 px-2 py-1 pointers-event-none" />
+                                    <code className="text-[6px] leading-[8px] text-zinc-400 font-mono break-all line-clamp-6">{codeMatch[1]}</code>
+                                </div>
+                            ) : null}
+                        </div>
 
-                        <footer className="mt-auto pt-4 flex items-center justify-between text-xs text-zinc-400">
-                            <div className="flex items-center gap-3">
-                                <button
-                                    className="flex items-center gap-3 hover:bg-white/50 dark:hover:bg-zinc-800/50 p-1.5 -ml-1.5 rounded-full transition-all duration-300 hover:shadow-sm"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        if (post.profiles?.username) {
-                                            router.push(`/profile/${post.profiles.username}`);
-                                        }
-                                    }}
-                                >
-                                    <div className="h-10 w-10 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-bold border border-zinc-200 dark:border-zinc-700">
-                                        {post.profiles?.avatar_url ? (
-                                            <img src={post.profiles.avatar_url} alt={post.profiles.username} className="h-full w-full object-cover" />
-                                        ) : (
-                                            post.profiles?.username?.[0]?.toUpperCase() || "U"
-                                        )}
-                                    </div>
-                                    <span className="font-bold text-zinc-600 dark:text-zinc-300 pr-2">{post.profiles?.username}</span>
-                                </button>
-                                <div className="flex items-center gap-1">
-                                    <Clock size={12} />
-                                    <span>{readingTime} min</span>
+                        <footer className="mt-auto pt-2 flex items-center justify-between text-xs font-bold text-zinc-400">
+                            <div className="flex items-center gap-5">
+                                <div className="flex items-center gap-1.5 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors">
+                                    <MessageSquare size={14} />
+                                    <span>{post.comments_count || 0}</span>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-1">
-                                <MessageSquare size={12} />
-                                <span>Comentar</span>
+                            <div className="flex items-center gap-3">
+                                <button className="hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1" onClick={(e) => { e.preventDefault(); e.stopPropagation(); /* Bookmark toggle handler could go here */ }}>
+                                    <Bookmark size={14} />
+                                </button>
                             </div>
                         </footer>
                     </div>

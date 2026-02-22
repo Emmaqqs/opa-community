@@ -38,15 +38,16 @@ export async function GET(
     const score = post.vote_score !== null ? post.vote_score : (post.votes?.reduce((acc: number, v: any) => acc + v.value, 0) || 0);
 
     // Sort comments by creation date
-    const sortedComments = post.comments?.sort((a: any, b: any) =>
-        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-    ) || [];
+    const sortedComments = Array.isArray(post.comments)
+        ? post.comments.sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+        : [];
 
     return NextResponse.json({
         ...post,
         categories: flattenedCategories,
         comments: sortedComments,
-        score
+        score,
+        comments_count: sortedComments.length
     });
 }
 

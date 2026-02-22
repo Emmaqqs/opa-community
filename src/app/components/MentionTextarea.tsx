@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { authService, User } from "@/lib/auth";
 import { ImagePlus, Loader2 } from "lucide-react";
+import toast from "react-hot-toast";
 
 interface MentionTextareaProps {
     value: string;
@@ -106,12 +107,12 @@ export default function MentionTextarea({ value, onChange, placeholder, disabled
 
     const handleFileUpload = async (file: File) => {
         if (!file.type.startsWith("image/")) {
-            alert("Solo se admiten imágenes.");
+            toast.error("Solo se admiten imágenes.");
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
-            alert("La imagen no puede pesar más de 5MB.");
+            toast.error("La imagen no puede pesar más de 5MB.");
             return;
         }
 
@@ -150,7 +151,7 @@ export default function MentionTextarea({ value, onChange, placeholder, disabled
 
         } catch (error: any) {
             console.error(error);
-            alert(error.message);
+            toast.error(error.message);
             // Remove the placeholder on failure
             const latestValue = textareaRef.current?.value || value;
             onChange(latestValue.replace(placeholder, ""));

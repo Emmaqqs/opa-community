@@ -34,9 +34,7 @@ export default function LoginPage() {
         <div className="flex flex-col items-center justify-center min-h-[80vh] animate-in fade-in slide-in-from-bottom-4 duration-700">
             <div className="w-full max-w-md p-8 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl shadow-zinc-500/5">
                 <div className="flex flex-col items-center gap-6 mb-8">
-                    <div className="h-16 w-16 bg-black dark:bg-white rounded-2xl flex items-center justify-center text-white dark:text-black text-3xl font-black">
-                        O
-                    </div>
+                    <img src="/opa-logo.png" alt="OPA Logo" className="h-16 w-auto object-contain drop-shadow-md" />
                     <div className="text-center">
                         <h1 className="text-3xl font-black tracking-tighter">Bienvenido de nuevo</h1>
                         <p className="text-zinc-500 dark:text-zinc-400 text-sm mt-1">Ingresa tus credenciales para continuar</p>

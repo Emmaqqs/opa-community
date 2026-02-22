@@ -225,9 +225,9 @@ export default function PostPage() {
 
                 // Find related posts (same category, excluding current)
                 const currentCatIds = postData.categories?.map((c: any) => c.id) || [];
-                const related = allPostsData
-                    .filter((p: Post) => p.id !== postData.id && p.categories?.some(c => currentCatIds.includes(c.id)))
-                    .slice(0, 2);
+                const related = Array.isArray(allPostsData)
+                    ? allPostsData.filter((p: Post) => p.id !== postData.id && p.categories?.some(c => currentCatIds.includes(c.id))).slice(0, 2)
+                    : [];
                 setRelatedPosts(related);
 
                 // Check bookmark status

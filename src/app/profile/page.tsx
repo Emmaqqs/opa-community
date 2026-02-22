@@ -8,6 +8,7 @@ import { authService, User } from "@/lib/auth";
 import { Post, Profile } from "@/lib/types";
 import { supabase } from "@/lib/supabase/client";
 import PostCard from "@/app/components/PostCard";
+import toast from "react-hot-toast";
 
 export default function ProfilePage() {
     const router = useRouter();
@@ -32,12 +33,12 @@ export default function ProfilePage() {
         if (!file) return;
 
         if (!file.type.startsWith("image/")) {
-            alert("Solo se admiten imágenes.");
+            toast.error("Solo se admiten imágenes.");
             return;
         }
 
         if (file.size > 5 * 1024 * 1024) {
-            alert("La imagen no puede pesar más de 5MB.");
+            toast.error("La imagen no puede pesar más de 5MB.");
             return;
         }
 
@@ -64,7 +65,7 @@ export default function ProfilePage() {
 
         } catch (error: any) {
             console.error(error);
-            alert(error.message);
+            toast.error(error.message);
         } finally {
             setIsUploading(false);
             if (fileInputRef.current) fileInputRef.current.value = "";
@@ -84,8 +85,10 @@ export default function ProfilePage() {
                 avatar_url: updated.avatar_url
             });
             setIsEditing(false);
-        } catch (err) {
+            toast.success("Perfil actualizado correctamente");
+        } catch (err: any) {
             console.error(err);
+            toast.error(err.message || "No se pudo actualizar el perfil");
         } finally {
             setSaving(false);
         }
