@@ -137,7 +137,7 @@ export default function Navbar() {
             <div className="container-custom flex h-16 items-center justify-between">
                 <div className="flex flex-shrink-0 items-center gap-8">
                     <Link href="/" className="flex items-center gap-2 group">
-                        <div className="h-8 w-8 bg-gradient-to-br from-zinc-800 to-black dark:from-zinc-100 dark:to-zinc-400 rounded-lg flex items-center justify-center text-white dark:text-black font-black transition-all duration-300 group-hover:scale-110 group-hover:rotate-3 shadow-md">O</div>
+                        <img src="/opa-logo.png" alt="OPA Logo" className="h-8 w-8 object-contain transition-all duration-300 group-hover:scale-110 drop-shadow-md" />
                         <span className="text-xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-zinc-900 to-zinc-600 dark:from-white dark:to-zinc-400">OPA</span>
                     </Link>
                 </div>
