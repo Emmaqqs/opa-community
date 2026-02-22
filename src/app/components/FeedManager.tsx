@@ -9,6 +9,38 @@ import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 import Link from "next/link";
 import useDebounce from "@/lib/utils/useDebounce";
+import { useInView } from "react-intersection-observer";
+
+// Premium Skeleton for Posts
+const PostSkeleton = () => (
+    <div className="flex flex-col h-full bg-white/40 dark:bg-zinc-900/20 backdrop-blur-sm rounded-3xl border border-zinc-200/30 dark:border-zinc-800/30 p-6 gap-6 animate-pulse">
+        <div className="flex gap-4">
+            <div className="flex flex-col items-center gap-2 pt-1">
+                <div className="w-8 h-8 bg-zinc-200 dark:bg-zinc-800 rounded-lg" />
+                <div className="w-4 h-4 bg-zinc-200 dark:bg-zinc-800 rounded" />
+                <div className="w-8 h-8 bg-zinc-200 dark:bg-zinc-800 rounded-lg" />
+            </div>
+            <div className="flex flex-col flex-1 gap-4">
+                <div className="flex gap-2">
+                    <div className="w-16 h-5 bg-zinc-200 dark:bg-zinc-800 rounded-md" />
+                    <div className="w-20 h-5 bg-zinc-200 dark:bg-zinc-800 rounded-md" />
+                </div>
+                <div className="w-3/4 h-6 bg-zinc-200 dark:bg-zinc-800 rounded-lg" />
+                <div className="flex flex-col gap-2 mt-2">
+                    <div className="w-full h-3 bg-zinc-200 dark:bg-zinc-800 rounded-full" />
+                    <div className="w-full h-3 bg-zinc-200 dark:bg-zinc-800 rounded-full" />
+                    <div className="w-2/3 h-3 bg-zinc-200 dark:bg-zinc-800 rounded-full" />
+                </div>
+                <div className="mt-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+                        <div className="w-24 h-4 bg-zinc-200 dark:bg-zinc-800 rounded-md" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+);
 
 interface FeedManagerProps {
     initialPosts: Post[];
@@ -46,9 +78,21 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
     // Track if this is the first render to avoid redundant fetching
     const [isFirstRender, setIsFirstRender] = useState(true);
 
+    const { ref, inView } = useInView({
+        threshold: 0,
+        rootMargin: "200px", // Trigger slightly before it comes into view
+    });
+
     useEffect(() => {
         authService.getUser().then(setCurrentUser);
     }, []);
+
+    // Infinite Scroll trigger
+    useEffect(() => {
+        if (inView && hasMore && !loading && !loadingMore) {
+            handleLoadMore();
+        }
+    }, [inView, hasMore, loading, loadingMore]);
 
     // Update category when URL param changes externally
     useEffect(() => {
@@ -313,31 +357,27 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                 {loading ? (
                     // Skeletons
                     [1, 2, 3, 4, 5, 6].map((i) => (
-                        <div key={i} className="h-64 w-full animate-pulse bg-zinc-100 dark:bg-zinc-900 rounded-xl" />
+                        <PostSkeleton key={`initial-skeleton-${i}`} />
                     ))
                 ) : posts.length > 0 ? (
-                    posts.map((post) => (
-                        <PostCard key={post.id} post={post} />
-                    ))
+                    <>
+                        {posts.map((post) => (
+                            <PostCard key={post.id} post={post} />
+                        ))}
+                        {loadingMore && (
+                            [1, 2, 3].map((i) => (
+                                <PostSkeleton key={`more-skeleton-${i}`} />
+                            ))
+                        )}
+                        {/* Invisible trigger for Infinite Scroll */}
+                        <div ref={ref} className="h-10 w-full" />
+                    </>
                 ) : (
                     <div className="col-span-1 md:col-span-2 xl:col-span-3 py-20 flex flex-col items-center justify-center text-center gap-4 border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl">
                         <p className="text-zinc-500">No se encontraron publicaciones que coincidan con tu búsqueda.</p>
                     </div>
                 )}
             </section>
-
-            {/* Pagination */}
-            {hasMore && posts.length > 0 && (
-                <div className="flex justify-center pb-20">
-                    <button
-                        onClick={handleLoadMore}
-                        disabled={loadingMore}
-                        className="px-8 py-3.5 bg-gradient-to-r from-zinc-900 to-zinc-800 dark:from-white dark:to-zinc-200 text-white dark:text-zinc-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-[1.02] hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:hover:scale-100"
-                    >
-                        {loadingMore ? "Cargando..." : "Cargar más publicaciones"}
-                    </button>
-                </div>
-            )}
         </div>
     );
 }
