@@ -140,7 +140,11 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
             if (res.ok) {
                 const data = await res.json();
                 if (data.length > 0) {
-                    setPosts(prev => [...prev, ...data]);
+                    setPosts(prev => {
+                        // Evitar posts duplicados debido a la paginación por offset y nuevos posts
+                        const newPosts = data.filter((newPost: Post) => !prev.some(p => p.id === newPost.id));
+                        return [...prev, ...newPosts];
+                    });
                     setPage(nextPage);
                     setHasMore(data.length === 10);
                 } else {
