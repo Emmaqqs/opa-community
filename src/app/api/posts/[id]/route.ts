@@ -46,7 +46,8 @@ export async function GET(
         ...post,
         categories: flattenedCategories,
         comments: sortedComments,
-        score
+        score,
+        comments_count: sortedComments.length
     });
 }
 

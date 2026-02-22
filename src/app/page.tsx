@@ -22,7 +22,8 @@ export default async function Home({
   let selectQuery = `
       *,
       profiles:user_id (*),
-      votes(*)
+      votes(*),
+      comments!post_id(count)
   `;
 
   if (category && category !== "todos") {
@@ -54,11 +55,13 @@ export default async function Home({
   const initialPosts = (postsRaw || []).map((post: any) => {
     const flattenedCategories = post.categories?.map((c: any) => c.categories).filter(Boolean) || [];
     const score = post.vote_score !== null ? post.vote_score : (post.votes?.reduce((acc: number, v: any) => acc + v.value, 0) || 0);
+    const commentsCount = post.comments?.[0]?.count || 0;
 
     return {
       ...post,
       categories: flattenedCategories,
-      score
+      score,
+      comments_count: commentsCount
     };
   });
 
