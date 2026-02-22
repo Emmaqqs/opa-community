@@ -133,12 +133,12 @@ export default function Navbar() {
     };
 
     return (
-        <nav className="sticky top-0 z-50 w-full border-b bg-white/80 backdrop-blur-md dark:bg-zinc-950/80 dark:border-zinc-800">
+        <nav className="sticky top-0 z-50 w-full border-b border-zinc-200/50 bg-white/70 backdrop-blur-xl dark:bg-zinc-950/70 dark:border-zinc-800/50 transition-all duration-300">
             <div className="container-custom flex h-16 items-center justify-between">
                 <div className="flex flex-shrink-0 items-center gap-8">
                     <Link href="/" className="flex items-center gap-2 group">
-                        <div className="h-8 w-8 bg-black dark:bg-white rounded-lg flex items-center justify-center text-white dark:text-black font-black transition-transform group-hover:scale-110">O</div>
-                        <span className="text-xl font-black tracking-tighter">OPA</span>
+                        <div className="h-8 w-8 bg-gradient-to-br from-zinc-800 to-black dark:from-zinc-100 dark:to-zinc-400 rounded-lg flex items-center justify-center text-white dark:text-black font-black transition-all duration-300 group-hover:scale-110 group-hover:rotate-3 shadow-md">O</div>
+                        <span className="text-xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-zinc-900 to-zinc-600 dark:from-white dark:to-zinc-400">OPA</span>
                     </Link>
                 </div>
 
@@ -156,7 +156,7 @@ export default function Navbar() {
                                     setShowNotifications(false);
                                 }}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full h-10 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all font-medium"
+                                className="w-full h-10 bg-white/50 dark:bg-zinc-900/50 border border-zinc-200/80 dark:border-zinc-800/80 rounded-full pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-all duration-300 font-medium shadow-sm hover:shadow-md backdrop-blur-sm placeholder:text-zinc-500/70"
                             />
                         </div>
 
@@ -223,7 +223,7 @@ export default function Navbar() {
                         <>
                             <Link
                                 href="/create"
-                                className="flex items-center justify-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 h-10 min-w-10 bg-black dark:bg-white text-white dark:text-black rounded-full sm:rounded-xl text-xs font-black hover:opacity-90 transition-all shadow-lg shadow-zinc-500/10 active:scale-95"
+                                className="flex items-center justify-center gap-1 sm:gap-2 px-4 py-2 h-10 min-w-10 bg-white text-zinc-900 border border-zinc-200 dark:border-transparent rounded-full sm:rounded-xl text-xs font-black transition-all duration-300 shadow-lg shadow-zinc-500/10 active:scale-95 hover:shadow-zinc-500/20 hover:scale-[1.02]"
                                 title="Nueva Publicación"
                             >
                                 <Plus size={16} /> <span className="hidden sm:inline">NUEVA PUBLICACIÓN</span>
@@ -352,7 +352,7 @@ export default function Navbar() {
                     ) : (
                         <Link
                             href="/login"
-                            className="flex items-center gap-2 px-6 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-xs font-black hover:opacity-90 transition-all active:scale-95"
+                            className="flex items-center gap-2 px-6 py-2 bg-gradient-to-r from-zinc-900 to-zinc-800 dark:from-white dark:to-zinc-200 text-white dark:text-zinc-900 rounded-xl text-xs font-black transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-95"
                         >
                             INICIAR SESIÓN
                         </Link>

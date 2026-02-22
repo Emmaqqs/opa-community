@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import PostCard from "./PostCard";
 import { Post, Category } from "@/lib/types";
-import { LayoutList, Grid2X2, Flame, Clock, Users } from "lucide-react";
+import { LayoutList, Grid2X2, Flame, Clock, Users, MessageCircle, HelpCircle, FileText, Link as LinkIcon, Component } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 import Link from "next/link";
@@ -179,10 +179,10 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
             {/* Header / Search */}
             <section className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-balance">
+                    <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl text-balance bg-clip-text text-transparent bg-gradient-to-r from-zinc-900 via-zinc-700 to-zinc-800 dark:from-white dark:via-zinc-300 dark:to-zinc-500 py-1">
                         Feed de Publicaciones
                     </h1>
-                    <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                    <div className="flex items-center bg-white/60 dark:bg-zinc-900/60 backdrop-blur-md p-1.5 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50 shadow-sm">
                         <button
                             onClick={() => setViewMode('list')}
                             className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? "bg-white dark:bg-zinc-800 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-400 hover:text-zinc-600"}`}
@@ -210,7 +210,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                             placeholder="Buscar publicaciones..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            className="w-full h-11 px-4 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all text-sm"
+                            className="w-full h-12 px-5 rounded-2xl bg-white/60 dark:bg-zinc-900/60 backdrop-blur-sm border border-zinc-200/80 dark:border-zinc-800/80 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-all duration-300 text-sm shadow-sm hover:shadow-md dark:shadow-none placeholder:text-zinc-400"
                         />
                         {search && (
                             <button
@@ -228,20 +228,21 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                     {/* Type Row */}
                     <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
                         {[
-                            { id: 'Todos', label: 'Todo' },
-                            { id: 'discussion', label: '💬 Discusiones' },
-                            { id: 'question', label: '🟧 Preguntas' },
-                            { id: 'note', label: '🟪 Notas' },
-                            { id: 'resource', label: '🟦 Recursos' }
+                            { id: 'Todos', label: 'Todo', icon: <Component size={14} /> },
+                            { id: 'discussion', label: 'Discusiones', icon: <MessageCircle size={14} className="text-rose-500" /> },
+                            { id: 'question', label: 'Preguntas', icon: <HelpCircle size={14} className="text-yellow-500" /> },
+                            { id: 'note', label: 'Notas', icon: <FileText size={14} className="text-violet-500" /> },
+                            { id: 'resource', label: 'Recursos', icon: <LinkIcon size={14} className="text-emerald-500" /> }
                         ].map((t) => (
                             <button
                                 key={t.id}
                                 onClick={() => handleTypeChange(t.id)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap border ${selectedType === t.id
-                                    ? "bg-zinc-900 border-zinc-900 text-white dark:bg-white dark:border-white dark:text-zinc-900 shadow-md"
-                                    : "bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:border-zinc-300 dark:bg-zinc-900/50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800/80"
+                                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 whitespace-nowrap border ${selectedType === t.id
+                                    ? "bg-gradient-to-r from-zinc-900 to-zinc-800 border-transparent text-white dark:from-white dark:to-zinc-200 dark:text-zinc-900 shadow-md scale-[1.02]"
+                                    : "bg-white/50 border-zinc-200/80 text-zinc-600 hover:bg-white hover:border-zinc-300 hover:shadow-sm dark:bg-zinc-900/50 dark:border-zinc-800/80 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 backdrop-blur-sm"
                                     }`}
                             >
+                                {t.icon}
                                 {t.label}
                             </button>
                         ))}
@@ -252,9 +253,9 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide flex-1">
                             <button
                                 onClick={() => handleCategoryChange("Todos")}
-                                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === "Todos"
-                                    ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-                                    : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+                                className={`px-5 py-2 rounded-full text-sm font-bold transition-all duration-300 whitespace-nowrap border ${selectedCategory === "Todos"
+                                    ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent shadow-md scale-[1.02]"
+                                    : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
                                     }`}
                             >
                                 Todos
@@ -263,9 +264,9 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                                 <button
                                     key={cat.id}
                                     onClick={() => handleCategoryChange(cat.name)}
-                                    className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap border ${selectedCategory === cat.name
-                                        ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
-                                        : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+                                    className={`px-5 py-2 rounded-full text-sm font-bold transition-all duration-300 whitespace-nowrap border ${selectedCategory === cat.name
+                                        ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent shadow-md scale-[1.02]"
+                                        : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
                                         }`}
                                 >
                                     {cat.name}
@@ -274,7 +275,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                         </div>
 
                         {/* Sort Toggles */}
-                        <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-1 rounded-full whitespace-nowrap self-start sm:self-auto shrink-0">
+                        <div className="flex items-center gap-1 bg-white/60 dark:bg-zinc-900/60 backdrop-blur-md border border-zinc-200/50 dark:border-zinc-800/50 p-1.5 rounded-full whitespace-nowrap self-start sm:self-auto shrink-0 shadow-sm">
                             <button
                                 onClick={() => setSortMode('hot')}
                                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'hot' ? 'bg-white dark:bg-zinc-800 text-orange-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
@@ -327,7 +328,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                     <button
                         onClick={handleLoadMore}
                         disabled={loadingMore}
-                        className="px-8 py-3 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-50"
+                        className="px-8 py-3.5 bg-gradient-to-r from-zinc-900 to-zinc-800 dark:from-white dark:to-zinc-200 text-white dark:text-zinc-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-[1.02] hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:hover:scale-100"
                     >
                         {loadingMore ? "Cargando..." : "Cargar más publicaciones"}
                     </button>

@@ -15,6 +15,35 @@ interface PostCardProps {
 }
 
 export default function PostCard({ post }: PostCardProps) {
+    const getHoverStyles = (type?: string, accepted?: boolean) => {
+        switch (type) {
+            case 'discussion': return {
+                title: 'group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-rose-500 group-hover:to-pink-500',
+                glow: 'group-hover:from-rose-500/5'
+            };
+            case 'question': return accepted ? {
+                title: 'group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-emerald-500 group-hover:to-teal-500',
+                glow: 'group-hover:from-emerald-500/5'
+            } : {
+                title: 'group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-yellow-500 group-hover:to-amber-500',
+                glow: 'group-hover:from-yellow-500/5'
+            };
+            case 'note': return {
+                title: 'group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-violet-500 group-hover:to-purple-500',
+                glow: 'group-hover:from-violet-500/5'
+            };
+            case 'resource': return {
+                title: 'group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-emerald-500 group-hover:to-green-500',
+                glow: 'group-hover:from-emerald-500/5'
+            };
+            default: return {
+                title: 'group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-zinc-500 group-hover:to-zinc-400 dark:group-hover:from-zinc-300 dark:group-hover:to-zinc-500',
+                glow: 'group-hover:from-zinc-500/5'
+            };
+        }
+    };
+    const hoverStyles = getHoverStyles(post.post_type, !!post.accepted_answer_id);
+
     const router = useRouter();
     const readingTime = calculateReadingTime(post.content);
     const [score, setScore] = useState(post.score || 0);
@@ -92,9 +121,12 @@ export default function PostCard({ post }: PostCardProps) {
         <>
             <Link
                 href={`/post/${post.slug || post.id}`}
-                className="group flex flex-col h-full bg-white dark:bg-zinc-950 rounded-3xl border border-zinc-200 dark:border-zinc-800 transition-all hover:border-zinc-400 dark:hover:border-zinc-600 hover:shadow-2xl hover:shadow-zinc-500/5 active:scale-[0.99]"
+                className="group relative flex flex-col h-full bg-white/60 dark:bg-zinc-900/40 backdrop-blur-lg rounded-3xl border border-zinc-200/50 dark:border-zinc-800/50 transition-all duration-300 hover:-translate-y-1 hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] dark:hover:shadow-[0_8px_30px_rgba(255,255,255,0.03)] active:scale-[0.98] overflow-hidden"
             >
-                <div className="flex flex-1 p-4 sm:p-6 gap-3 sm:gap-6">
+                {/* Subtle top glow on hover */}
+                <div className={`absolute top-0 left-0 right-0 h-32 bg-gradient-to-b group-hover:to-transparent opacity-0 group-hover:opacity-100 transition-all duration-700 pointer-events-none ${hoverStyles.glow}`} />
+
+                <div className="flex flex-1 p-4 sm:p-6 gap-3 sm:gap-6 relative z-10">
                     {/* Voting Column */}
                     <div className="flex flex-col items-center gap-1">
                         <button
@@ -116,30 +148,38 @@ export default function PostCard({ post }: PostCardProps) {
 
                     <div className="flex flex-col flex-1 gap-4 min-w-0">
                         <div className="flex flex-col gap-2">
-                            <div className="flex flex-wrap gap-2 items-center">
+                            <div className="flex flex-wrap gap-2 items-center mb-1">
+                                {post.post_type === 'discussion' && (
+                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 shadow-sm">
+                                        <MessageCircle size={12} /> Discusión
+                                    </span>
+                                )}
                                 {post.post_type === 'question' && (
-                                    <span className={`flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${post.accepted_answer_id ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'}`}>
-                                        {post.accepted_answer_id ? <CheckCircle2 size={12} /> : <HelpCircle size={12} />}
-                                        {post.accepted_answer_id ? 'Resuelta' : 'Pregunta'}
+                                    <span className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md border shadow-sm transition-all duration-300 ${post.accepted_answer_id
+                                        ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30'
+                                        : 'bg-orange-500/10 text-orange-700 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/30'
+                                        }`}>
+                                        {post.accepted_answer_id ? <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" /> : <HelpCircle size={12} className="text-orange-600 dark:text-orange-400" />}
+                                        {post.accepted_answer_id ? '✓ RESUELTA' : '¿ PREGUNTA'}
                                     </span>
                                 )}
                                 {post.post_type === 'note' && (
-                                    <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
+                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-purple-500/10 text-purple-700 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30 shadow-sm">
                                         <FileText size={12} /> Nota
                                     </span>
                                 )}
                                 {post.post_type === 'resource' && (
-                                    <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
+                                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-700 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30 shadow-sm">
                                         <LinkIcon size={12} /> Recurso
                                     </span>
                                 )}
                                 {post.categories?.map((cat) => (
-                                    <span key={cat.id} className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
+                                    <span key={cat.id} className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-400 bg-white/50 dark:bg-zinc-900/50 backdrop-blur-md px-2.5 py-1 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 shadow-sm">
                                         {cat.name}
                                     </span>
                                 ))}
                             </div>
-                            <h2 className="text-xl font-black tracking-tight leading-tight group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors truncate">
+                            <h2 className={`text-xl font-black tracking-tight leading-tight transition-all duration-300 truncate ${hoverStyles.title}`}>
                                 {post.title}
                             </h2>
                         </div>
@@ -204,14 +244,14 @@ export default function PostCard({ post }: PostCardProps) {
                             return null;
                         })()}
 
-                        <p className="text-zinc-500 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed break-words">
-                            {post.content}
+                        <p className="text-zinc-500 dark:text-zinc-400 text-sm line-clamp-2 leading-relaxed break-words font-medium">
+                            {post.content?.replace(/[#_*\[\]]/g, '').replace(/\(http.*?\)/g, '').replace(/`/g, '')}
                         </p>
 
                         <footer className="mt-auto pt-4 flex items-center justify-between text-xs text-zinc-400">
                             <div className="flex items-center gap-3">
                                 <button
-                                    className="flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 p-1.5 -ml-1.5 rounded-full transition-colors"
+                                    className="flex items-center gap-3 hover:bg-white/50 dark:hover:bg-zinc-800/50 p-1.5 -ml-1.5 rounded-full transition-all duration-300 hover:shadow-sm"
                                     onClick={(e) => {
                                         e.preventDefault();
                                         e.stopPropagation();
