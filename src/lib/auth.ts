@@ -50,6 +50,7 @@ export const authService = {
                 data: {
                     username,
                 },
+                emailRedirectTo: `${window.location.origin}/`,
             },
         });
 
