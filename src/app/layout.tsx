@@ -18,9 +18,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className="dark">
-      <body className={`${inter.className} min-h-screen bg-gradient-to-br from-white via-zinc-50 to-zinc-100 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-zinc-100 selection:bg-orange-500/30 selection:text-orange-900 dark:selection:text-orange-100 relative overflow-x-hidden`}>
+      <body className={`${inter.className} min-h-screen bg-gradient-to-br from-white via-zinc-50 to-zinc-100 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-zinc-100 selection:bg-zinc-200 dark:selection:bg-white/20 selection:text-black dark:selection:text-white relative overflow-x-hidden`}>
         {/* Ambient Top Glow */}
-        <div className="absolute top-[-20%] left-1/2 w-full max-w-4xl -translate-x-1/2 h-96 bg-orange-500/10 dark:bg-orange-600/10 blur-[120px] pointer-events-none -z-10" />
+        <div className="absolute top-[-20%] left-1/2 w-full max-w-4xl -translate-x-1/2 h-96 bg-zinc-200/50 dark:bg-white/5 blur-[120px] pointer-events-none -z-10" />
 
         <Navbar />
         <main className="container-custom py-8 relative">

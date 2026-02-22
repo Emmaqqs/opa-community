@@ -186,6 +186,20 @@ const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRen
                                     </span>
                                 );
                             }
+
+                            // Auto-embed bare Image URLs (.png, .jpg, .jpeg, .gif, .webp, .avif)
+                            if (href.match(/\.(png|jpe?g|gif|webp|avif)(?:[?#].*)?$/i)) {
+                                return (
+                                    <span className="block w-full my-6 flex justify-center">
+                                        <img
+                                            src={href}
+                                            alt="Imagen incrustada"
+                                            className="max-w-full max-h-[600px] object-contain rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800"
+                                            loading="lazy"
+                                        />
+                                    </span>
+                                );
+                            }
                         }
 
                         // Mentions
@@ -223,6 +237,16 @@ const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRen
                     tr: ({ children }) => <tr className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors m-0 p-0 border-0">{children}</tr>,
                     th: ({ children }) => <th className="px-6 py-4 m-0 font-black border-0">{children}</th>,
                     td: ({ children }) => <td className="px-6 py-4 m-0 font-medium border-0">{children}</td>,
+                    // Style standard markdown images ![alt](url)
+                    img: (props) => (
+                        <span className="block w-full my-6 flex justify-center">
+                            <img
+                                {...props}
+                                className="max-w-full max-h-[600px] object-contain rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800"
+                                loading="lazy"
+                            />
+                        </span>
+                    ),
                 }}
             >
                 {sanitizedContent}

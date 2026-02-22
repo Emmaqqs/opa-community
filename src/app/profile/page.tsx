@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, FileText, Settings, LogOut, Bookmark, Users } from "lucide-react";
+import { Calendar, FileText, Settings, LogOut, Bookmark, Users, UploadCloud, Loader2 } from "lucide-react";
 import { authService, User } from "@/lib/auth";
 import { Post, Profile } from "@/lib/types";
 import { supabase } from "@/lib/supabase/client";
@@ -24,6 +24,52 @@ export default function ProfilePage() {
     const [followingList, setFollowingList] = useState<Profile[]>([]);
     const [showFollowersModal, setShowFollowersModal] = useState(false);
     const [showFollowingModal, setShowFollowingModal] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            alert("Solo se admiten imágenes.");
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            alert("La imagen no puede pesar más de 5MB.");
+            return;
+        }
+
+        setIsUploading(true);
+
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const token = await authService.getToken();
+            const res = await fetch("/api/upload", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${token}` },
+                body: formData
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "No se pudo subir la imagen.");
+            }
+
+            const { url } = await res.json();
+            setNewAvatarUrl(url);
+
+        } catch (error: any) {
+            console.error(error);
+            alert(error.message);
+        } finally {
+            setIsUploading(false);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+        }
+    };
 
     const handleSaveProfile = async () => {
         setSaving(true);
@@ -150,13 +196,31 @@ export default function ProfilePage() {
                             {isEditing && (
                                 <div className="mt-4 flex flex-col gap-2">
                                     <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">URL de Avatar</label>
-                                    <input
-                                        type="text"
-                                        placeholder="https://ejemplo.com/mifoto.jpg"
-                                        value={newAvatarUrl}
-                                        onChange={(e) => setNewAvatarUrl(e.target.value)}
-                                        className="text-xs bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-2 focus:outline-none focus:border-zinc-900 dark:focus:border-white transition-colors w-full sm:min-w-[300px]"
-                                    />
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="text"
+                                            placeholder="https://ejemplo.com/mifoto.jpg"
+                                            value={newAvatarUrl}
+                                            onChange={(e) => setNewAvatarUrl(e.target.value)}
+                                            className="text-xs bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-2 focus:outline-none focus:border-zinc-900 dark:focus:border-white transition-colors flex-1 w-full sm:min-w-[250px]"
+                                        />
+                                        <button
+                                            type="button"
+                                            disabled={isUploading}
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="h-8 px-3 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 rounded-lg text-zinc-600 dark:text-zinc-400 font-bold text-xs flex items-center justify-center transition-colors disabled:opacity-50"
+                                            title="Subir desde archivo"
+                                        >
+                                            {isUploading ? <Loader2 size={16} className="animate-spin" /> : <UploadCloud size={16} />}
+                                        </button>
+                                        <input
+                                            type="file"
+                                            accept="image/png, image/jpeg, image/gif, image/webp"
+                                            ref={fileInputRef}
+                                            className="hidden"
+                                            onChange={handleFileUpload}
+                                        />
+                                    </div>
                                 </div>
                             )}
 

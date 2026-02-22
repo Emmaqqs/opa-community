@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import { supabase, createServerClient } from "@/lib/supabase/client";
+import { v2 as cloudinary } from 'cloudinary';
+
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
@@ -135,6 +142,35 @@ export async function POST(request: Request) {
             .insert(postCategories);
 
         if (catError) throw catError;
+
+        // 3. Mark Cloudinary images as published to avoid orphan cleanup deletion
+        try {
+            // Find all Cloudinary URLs in the markdown content
+            const cloudinaryUrls = content.match(/https:\/\/res\.cloudinary\.com\/[^) \n]+/g) || [];
+
+            if (cloudinaryUrls.length > 0) {
+                // Extract public IDs from URLs
+                const publicIds = cloudinaryUrls.map((url: string) => {
+                    // Typical URL: https://res.cloudinary.com/<cloud_name>/image/upload/v12345/opa_uploads/abcde.webp
+                    // The public ID is "opa_uploads/abcde" (everything after /upload/ and any version prefix, before the extension)
+                    const parts = url.split('/upload/');
+                    if (parts.length > 1) {
+                        const pathString = parts[1]; // e.g., v12345/opa_uploads/abcde.webp OR opa_uploads/abcde.webp
+                        let pathWithoutVersion = pathString.replace(/^v\d+\//, '');
+                        return pathWithoutVersion.substring(0, pathWithoutVersion.lastIndexOf('.'));
+                    }
+                    return null;
+                }).filter(Boolean);
+
+                if (publicIds.length > 0) {
+                    // Re-tag these specific images from 'opa_draft' to 'opa_published'
+                    await cloudinary.uploader.replace_tag('opa_published', publicIds);
+                }
+            }
+        } catch (imgError) {
+            console.error("Error tagging published images:", imgError);
+            // We don't block the post creation if tagging fails
+        }
 
         return NextResponse.json(post, { status: 201 });
     } catch (error: any) {

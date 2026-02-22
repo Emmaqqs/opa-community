@@ -208,9 +208,9 @@ export default function CreatePostPage() {
                         <button
                             type="button"
                             onClick={() => setPostType('discussion')}
-                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'discussion' ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'discussion' ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-500 dark:border-rose-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
                         >
-                            <MessageCircle size={24} className={postType === 'discussion' ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-500"} />
+                            <MessageCircle size={24} className={postType === 'discussion' ? "text-rose-500" : "text-zinc-500"} />
                             <div>
                                 <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Discusión</h3>
                                 <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Conversación abierta y libre con la comunidad.</p>
@@ -219,9 +219,9 @@ export default function CreatePostPage() {
                         <button
                             type="button"
                             onClick={() => setPostType('question')}
-                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'question' ? 'bg-orange-50 dark:bg-orange-900/20 border-orange-500 dark:border-orange-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'question' ? 'bg-yellow-50 dark:bg-yellow-500/10 border-yellow-500 dark:border-yellow-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
                         >
-                            <HelpCircle size={24} className={postType === 'question' ? "text-orange-500" : "text-zinc-500"} />
+                            <HelpCircle size={24} className={postType === 'question' ? "text-yellow-500" : "text-zinc-500"} />
                             <div>
                                 <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Pregunta</h3>
                                 <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Busca ayuda, puedes marcar y fijar una respuesta aceptada.</p>
@@ -230,9 +230,9 @@ export default function CreatePostPage() {
                         <button
                             type="button"
                             onClick={() => setPostType('note')}
-                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'note' ? 'bg-purple-50 dark:bg-purple-900/20 border-purple-500 dark:border-purple-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'note' ? 'bg-violet-50 dark:bg-violet-500/10 border-violet-500 dark:border-violet-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
                         >
-                            <FileText size={24} className={postType === 'note' ? "text-purple-500" : "text-zinc-500"} />
+                            <FileText size={24} className={postType === 'note' ? "text-violet-500" : "text-zinc-500"} />
                             <div>
                                 <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Nota / Wiki</h3>
                                 <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Crear documentación interna, guías o minutas.</p>
@@ -241,9 +241,9 @@ export default function CreatePostPage() {
                         <button
                             type="button"
                             onClick={() => setPostType('resource')}
-                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'resource' ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-500 dark:border-blue-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
+                            className={`flex flex-col gap-2 p-4 text-left border rounded-2xl transition-all ${postType === 'resource' ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-500 dark:border-emerald-500' : 'bg-transparent border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 opacity-70 hover:opacity-100'}`}
                         >
-                            <LinkIcon size={24} className={postType === 'resource' ? "text-blue-500" : "text-zinc-500"} />
+                            <LinkIcon size={24} className={postType === 'resource' ? "text-emerald-500" : "text-zinc-500"} />
                             <div>
                                 <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Recurso</h3>
                                 <p className="text-[10px] text-zinc-500 mt-1 leading-tight">Compartir un recurso útil, herramienta o enlace.</p>
