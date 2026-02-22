@@ -22,7 +22,8 @@ export async function GET(request: Request) {
     let selectQuery = `
         *,
         profiles:user_id (*),
-        votes(*)
+        votes(*),
+        comments!post_id(count)
     `;
 
     // Only add inner join for categories if we need to filter, 
@@ -99,10 +100,13 @@ export async function GET(request: Request) {
         // Use cached vote_score, fallback to calculation if null (for old posts)
         const score = post.vote_score !== null ? post.vote_score : (post.votes?.reduce((acc: number, v: any) => acc + v.value, 0) || 0);
 
+        const commentsCount = post.comments?.[0]?.count || 0;
+
         return {
             ...post,
             categories: flattenedCategories,
-            score
+            score,
+            comments_count: commentsCount
         };
     });
 

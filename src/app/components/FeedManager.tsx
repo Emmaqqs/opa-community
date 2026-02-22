@@ -115,9 +115,10 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
         }
     }, [typeParam]);
 
-    // Main data fetcher 
+    // Main data fetcher
     useEffect(() => {
-        if (isFirstRender) {
+        // Skip the very first render IF there are no filters or sort changes from initial state
+        if (isFirstRender && !debouncedSearch && selectedCategory === "Todos" && selectedType === "Todos" && sortMode === 'hot') {
             setIsFirstRender(false);
             return;
         }
@@ -158,7 +159,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
             }
         }
         fetchData();
-    }, [debouncedSearch, selectedCategory, sortMode, currentUser, selectedType]);
+    }, [debouncedSearch, selectedCategory, sortMode, selectedType]);
 
     const handleLoadMore = async () => {
         if (loadingMore) return;
@@ -251,43 +252,22 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                     Recursos técnicos y soluciones compartidas por el equipo.
                 </p>
 
-                <div className="relative mt-2">
-                    <div className="relative">
-                        <input
-                            type="text"
-                            placeholder="Buscar publicaciones..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="w-full h-12 px-5 rounded-2xl bg-white/60 dark:bg-zinc-900/60 backdrop-blur-sm border border-zinc-200/80 dark:border-zinc-800/80 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-all duration-300 text-sm shadow-sm hover:shadow-md dark:shadow-none placeholder:text-zinc-400"
-                        />
-                        {search && (
-                            <button
-                                onClick={() => setSearch("")}
-                                className="absolute right-3 top-2.5 text-zinc-400 hover:text-zinc-600"
-                            >
-                                ✕
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* Filters and Toggles Row */}
-                <div className="flex flex-col gap-4 mt-2">
-                    {/* Type Row */}
-                    <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+                <div className="relative mt-4">
+                    {/* Types Tabs (Primary Navigation) */}
+                    <div className="flex bg-zinc-100/80 dark:bg-zinc-900/50 backdrop-blur-md p-1.5 rounded-2xl w-full sm:w-fit overflow-x-auto scrollbar-hide shadow-inner border border-zinc-200/50 dark:border-zinc-800/50">
                         {[
-                            { id: 'Todos', label: 'Todo', icon: <Component size={14} /> },
-                            { id: 'discussion', label: 'Discusiones', icon: <MessageCircle size={14} className="text-rose-500" /> },
-                            { id: 'question', label: 'Preguntas', icon: <HelpCircle size={14} className="text-yellow-500" /> },
-                            { id: 'note', label: 'Notas', icon: <FileText size={14} className="text-violet-500" /> },
-                            { id: 'resource', label: 'Recursos', icon: <LinkIcon size={14} className="text-emerald-500" /> }
+                            { id: 'Todos', label: 'Feed Principal', icon: <Component size={14} /> },
+                            { id: 'discussion', label: 'Discusiones', icon: <MessageCircle size={14} className={selectedType === 'discussion' ? 'text-rose-500' : ''} /> },
+                            { id: 'question', label: 'Preguntas', icon: <HelpCircle size={14} className={selectedType === 'question' ? 'text-yellow-500' : ''} /> },
+                            { id: 'note', label: 'Notas', icon: <FileText size={14} className={selectedType === 'note' ? 'text-violet-500' : ''} /> },
+                            { id: 'resource', label: 'Recursos', icon: <LinkIcon size={14} className={selectedType === 'resource' ? 'text-emerald-500' : ''} /> }
                         ].map((t) => (
                             <button
                                 key={t.id}
                                 onClick={() => handleTypeChange(t.id)}
-                                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 whitespace-nowrap border ${selectedType === t.id
-                                    ? "bg-gradient-to-r from-zinc-900 to-zinc-800 border-transparent text-white dark:from-white dark:to-zinc-200 dark:text-zinc-900 shadow-md scale-[1.02]"
-                                    : "bg-white/50 border-zinc-200/80 text-zinc-600 hover:bg-white hover:border-zinc-300 hover:shadow-sm dark:bg-zinc-900/50 dark:border-zinc-800/80 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 backdrop-blur-sm"
+                                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 whitespace-nowrap flex-1 justify-center sm:flex-none ${selectedType === t.id
+                                    ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white"
+                                    : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50"
                                     }`}
                             >
                                 {t.icon}
@@ -295,57 +275,77 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                             </button>
                         ))}
                     </div>
+                </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-zinc-100 dark:border-zinc-800 pt-4">
-                        {/* Categories */}
-                        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide flex-1">
+                {/* Search and Sort Row */}
+                <div className="flex flex-col sm:flex-row gap-4 mt-2">
+                    <div className="relative flex-1">
+                        <input
+                            type="text"
+                            placeholder="Buscar en OPA..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="w-full h-12 px-5 rounded-2xl bg-white/60 dark:bg-zinc-900/60 backdrop-blur-sm border border-zinc-200/80 dark:border-zinc-800/80 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-600 transition-all duration-300 text-sm shadow-sm placeholder:text-zinc-400"
+                        />
+                        {search && (
                             <button
-                                onClick={() => handleCategoryChange("Todos")}
-                                className={`px-5 py-2 rounded-full text-sm font-bold transition-all duration-300 whitespace-nowrap border ${selectedCategory === "Todos"
-                                    ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent shadow-md scale-[1.02]"
-                                    : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
-                                    }`}
+                                onClick={() => setSearch("")}
+                                className="absolute right-4 top-3.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 rounded-full p-1"
                             >
-                                Todos
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                             </button>
-                            {categories.map((cat) => (
-                                <button
-                                    key={cat.id}
-                                    onClick={() => handleCategoryChange(cat.name)}
-                                    className={`px-5 py-2 rounded-full text-sm font-bold transition-all duration-300 whitespace-nowrap border ${selectedCategory === cat.name
-                                        ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent shadow-md scale-[1.02]"
-                                        : "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
-                                        }`}
-                                >
-                                    {cat.name}
-                                </button>
-                            ))}
-                        </div>
-
-                        {/* Sort Toggles */}
-                        <div className="flex items-center gap-1 bg-white/60 dark:bg-zinc-900/60 backdrop-blur-md border border-zinc-200/50 dark:border-zinc-800/50 p-1.5 rounded-full whitespace-nowrap self-start sm:self-auto shrink-0 shadow-sm">
-                            <button
-                                onClick={() => setSortMode('hot')}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'hot' ? 'bg-white dark:bg-zinc-800 text-orange-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
-                            >
-                                <Flame size={14} /> Hot
-                            </button>
-                            <button
-                                onClick={() => setSortMode('new')}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'new' ? 'bg-white dark:bg-zinc-800 text-blue-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
-                            >
-                                <Clock size={14} /> Nuevos
-                            </button>
-                            {currentUser && (
-                                <button
-                                    onClick={() => setSortMode('following')}
-                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${sortMode === 'following' ? 'bg-white dark:bg-zinc-800 text-emerald-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
-                                >
-                                    <Users size={14} /> Siguiendo
-                                </button>
-                            )}
-                        </div>
+                        )}
                     </div>
+
+                    {/* Sort Toggles */}
+                    <div className="flex items-center gap-1 bg-white/60 dark:bg-zinc-900/60 backdrop-blur-md border border-zinc-200/50 dark:border-zinc-800/50 p-1.5 rounded-2xl whitespace-nowrap shadow-sm h-12 w-full sm:w-auto overflow-x-auto scrollbar-hide">
+                        <button
+                            onClick={() => setSortMode('hot')}
+                            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all h-full flex-1 justify-center sm:flex-none ${sortMode === 'hot' ? 'bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+                        >
+                            <Flame size={14} /> Hot
+                        </button>
+                        <button
+                            onClick={() => setSortMode('new')}
+                            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all h-full flex-1 justify-center sm:flex-none ${sortMode === 'new' ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+                        >
+                            <Clock size={14} /> Nuevos
+                        </button>
+                        {currentUser && (
+                            <button
+                                onClick={() => setSortMode('following')}
+                                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all h-full flex-1 justify-center sm:flex-none ${sortMode === 'following' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}
+                            >
+                                <Users size={14} /> Siguiendo
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                {/* Categories Row (Tags) */}
+                <div className="flex items-center gap-3 overflow-x-auto pb-2 pt-2 scrollbar-hide">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400 shrink-0">Filtrar Tags:</span>
+                    <button
+                        onClick={() => handleCategoryChange("Todos")}
+                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-300 whitespace-nowrap border shrink-0 ${selectedCategory === "Todos"
+                            ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent shadow-sm"
+                            : "bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
+                            }`}
+                    >
+                        Todos
+                    </button>
+                    {categories.map((cat) => (
+                        <button
+                            key={cat.id}
+                            onClick={() => handleCategoryChange(cat.name)}
+                            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-300 whitespace-nowrap border shrink-0 ${selectedCategory === cat.name
+                                ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent shadow-sm"
+                                : "bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
+                                }`}
+                        >
+                            {cat.name}
+                        </button>
+                    ))}
                 </div>
             </section>
 
