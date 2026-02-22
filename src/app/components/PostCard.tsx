@@ -193,7 +193,7 @@ export default function PostCard({ post }: PostCardProps) {
                                 <span>·</span>
                                 <div className="flex items-center gap-1">
                                     <Clock size={10} />
-                                    <span>{readingTime} min</span>
+                                    <span>{readingTime} min de lectura</span>
                                 </div>
                             </div>
                         </div>
