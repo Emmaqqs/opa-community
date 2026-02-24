@@ -208,11 +208,14 @@ export default function PostPage() {
     }, [user, post]);
 
     useEffect(() => {
+        const controller = new AbortController();
+        const signal = controller.signal;
+
         async function fetchData() {
             try {
                 const [postRes, allPostsRes] = await Promise.all([
-                    fetch(`/api/posts/${slug}`),
-                    fetch("/api/posts")
+                    fetch(`/api/posts/${slug}`, { signal }),
+                    fetch("/api/posts", { signal })
                 ]);
 
                 if (!postRes.ok) throw new Error("Not found");
@@ -233,14 +236,17 @@ export default function PostPage() {
                 // Check bookmark status
                 const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
                 setIsBookmarked(bookmarks.includes(postData.id));
-            } catch (err) {
+            } catch (err: any) {
+                if (err.name === "AbortError") return; // Petición cancelada, ignorar
                 console.error(err);
                 setError(true);
             } finally {
-                setLoading(false);
+                if (!signal.aborted) setLoading(false);
             }
         }
         if (slug) fetchData();
+
+        return () => controller.abort();
     }, [slug]);
 
     const handleVote = async (value: number) => {

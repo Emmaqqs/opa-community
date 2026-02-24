@@ -98,7 +98,7 @@ export default function Navbar() {
         return () => {
             window.removeEventListener("auth-change", checkUser);
         };
-    }, [user?.id]);
+    }, []);
 
     useEffect(() => {
         if (!searchQuery.trim()) {

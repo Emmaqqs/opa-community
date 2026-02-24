@@ -96,22 +96,19 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
 
     // Update category when URL param changes externally
     useEffect(() => {
-        if (categoryParam) {
-            const cat = categories.find((c: Category) => c.name.toLowerCase() === categoryParam.toLowerCase());
-            if (cat && cat.name !== selectedCategory) {
-                setSelectedCategory(cat.name);
-            }
-        } else if (selectedCategory !== "Todos") {
-            setSelectedCategory("Todos");
+        const targetCategory = categoryParam
+            ? categories.find((c: Category) => c.name.toLowerCase() === categoryParam.toLowerCase())?.name ?? selectedCategory
+            : "Todos";
+        if (targetCategory !== selectedCategory) {
+            setSelectedCategory(targetCategory);
         }
     }, [categoryParam, categories]);
 
     // Update type when URL param changes externally
     useEffect(() => {
-        if (typeParam && typeParam !== selectedType) {
-            setSelectedType(typeParam);
-        } else if (!typeParam && selectedType !== "Todos") {
-            setSelectedType("Todos");
+        const targetType = typeParam || "Todos";
+        if (targetType !== selectedType) {
+            setSelectedType(targetType);
         }
     }, [typeParam]);
 
