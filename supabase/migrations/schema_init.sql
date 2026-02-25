@@ -364,3 +364,43 @@ $$ language plpgsql security definer;
 create trigger on_new_post_notification
   after insert on public.posts
   for each row execute procedure public.handle_new_post_notification();
+
+-- Trigger para notificar cuando alguien te Sigue
+create or replace function public.handle_follow_notification()
+returns trigger as $$
+begin
+  insert into public.notifications (user_id, actor_id, type)
+  values (new.following_id, new.follower_id, 'follow');
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_follow_created
+  after insert on public.follows
+  for each row execute procedure public.handle_follow_notification();
+
+-- Trigger para notificar Respuesta Aceptada
+create or replace function public.handle_accepted_answer_notification()
+returns trigger as $$
+declare
+  comment_author_id uuid;
+begin
+  -- Solo crear notificación cuando cambie el "accepted_answer_id"
+  if (new.accepted_answer_id is distinct from old.accepted_answer_id and new.accepted_answer_id is not null) then
+    
+    -- Obtener quién escribió el súper comentario
+    select user_id into comment_author_id from public.comments where id = new.accepted_answer_id;
+    
+    -- Notificar al autor de la respuesta (si no fue él mismo quien aceptó su propia respuesta)
+    if (comment_author_id != new.user_id) then
+      insert into public.notifications (user_id, actor_id, type, post_id, comment_id)
+      values (comment_author_id, new.user_id, 'accepted_answer', new.id, new.accepted_answer_id);
+    end if;
+  end if;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_accepted_answer
+  after update of accepted_answer_id on public.posts
+  for each row execute procedure public.handle_accepted_answer_notification();
