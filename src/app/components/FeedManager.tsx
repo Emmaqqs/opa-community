@@ -228,7 +228,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                     <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl text-balance bg-clip-text text-transparent bg-gradient-to-r from-zinc-900 via-zinc-700 to-zinc-800 dark:from-white dark:via-zinc-300 dark:to-zinc-500 py-1">
                         Feed de Publicaciones
                     </h1>
-                    <div className="flex items-center bg-white/60 dark:bg-zinc-900/60 backdrop-blur-md p-1.5 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50 shadow-sm">
+                    <div className="hidden sm:flex items-center bg-white/60 dark:bg-zinc-900/60 backdrop-blur-md p-1.5 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50 shadow-sm">
                         <button
                             onClick={() => setViewMode('list')}
                             className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? "bg-white dark:bg-zinc-800 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-400 hover:text-zinc-600"}`}
