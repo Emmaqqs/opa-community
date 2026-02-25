@@ -16,3 +16,13 @@ export const createServerClient = (token?: string | null) => {
         }
     })
 }
+
+export const createAdminClient = () => {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+    return createClient(supabaseUrl, serviceKey, {
+        auth: {
+            autoRefreshToken: false,
+            persistSession: false
+        }
+    })
+}

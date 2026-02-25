@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase/client";
+import { createAdminClient } from "@/lib/supabase/client";
 import { sendEmail, getCommentEmailHtml } from "@/lib/mail";
 
 export async function POST(request: Request) {
     try {
+        const supabaseAdmin = createAdminClient();
         const payload = await request.json();
         const { type: eventType, record } = payload;
 
@@ -11,8 +12,8 @@ export async function POST(request: Request) {
 
         // Solo procesamos si es una nueva notificación de tipo 'comment'
         if (eventType === 'INSERT' && record.type === 'comment') {
-            // 1. Obtener detalles de la notificación
-            const { data: notification, error: fetchError } = await supabase
+            // 1. Obtener detalles de la notificación con permisos de Admin
+            const { data: notification, error: fetchError } = await supabaseAdmin
                 .from('notifications')
                 .select(`
                     id,
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
             if (fetchError || !notification) throw fetchError;
 
             // 2. Obtener info del Post
-            const { data: post } = await supabase
+            const { data: post } = await supabaseAdmin
                 .from('posts')
                 .select('title, slug')
                 .eq('id', notification.post_id)
