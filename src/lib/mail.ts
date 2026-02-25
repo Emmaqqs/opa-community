@@ -15,7 +15,7 @@ interface SendEmailParams {
 export async function sendEmail({ to, subject, html }: SendEmailParams) {
     try {
         const { data, error } = await resend.emails.send({
-            from: 'OPA <demo@example.com>', // Por ahora usamos el dominio de prueba de Resend
+            from: 'OPA <demo@example.com>',
             to,
             subject,
             html,
