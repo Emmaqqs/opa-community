@@ -13,6 +13,7 @@ export default function RegisterPage() {
     const [password, setPassword] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [isRegistered, setIsRegistered] = useState(false);
 
     const handleRegister = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -21,15 +22,38 @@ export default function RegisterPage() {
 
         try {
             await authService.register(username, email, password);
-            window.dispatchEvent(new Event("auth-change"));
-            router.push("/");
-            router.refresh();
+            setIsRegistered(true);
+            // We don't dispatch auth-change here because session isn't confirmed yet
         } catch (err: any) {
             setError(err.message || "Error al crear cuenta");
-        } finally {
             setLoading(false);
         }
     };
+
+    if (isRegistered) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-[70vh] animate-in fade-in zoom-in duration-500">
+                <div className="w-full max-w-md p-10 rounded-[32px] border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-3xl text-center space-y-6">
+                    <div className="w-20 h-20 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-2 animate-bounce">
+                        <Mail size={40} />
+                    </div>
+                    <h2 className="text-3xl font-black tracking-tighter">¡Casi listo!</h2>
+                    <p className="text-zinc-500 dark:text-zinc-400">
+                        Hemos enviado un enlace de confirmación a <span className="text-zinc-900 dark:text-white font-bold">{email}</span>.
+                    </p>
+                    <div className="p-4 bg-zinc-50 dark:bg-zinc-900/50 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-sm">
+                        Revisa tu bandeja de entrada y pulsa el botón para activar tu cuenta.
+                    </div>
+                    <button
+                        onClick={() => router.push("/login")}
+                        className="w-full h-12 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all active:scale-[0.98]"
+                    >
+                        Ir al Inicio de Sesión
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col items-center justify-center min-h-[80vh] animate-in fade-in slide-in-from-bottom-4 duration-700">
