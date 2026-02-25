@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Post, Comment } from "@/lib/types";
@@ -171,6 +171,7 @@ export default function PostPage() {
     const [alertState, setAlertState] = useState<{ message: string; onConfirm?: () => void } | null>(null);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isTOCDrawerOpen, setIsTOCDrawerOpen] = useState(false);
+    const sentinelRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const checkUser = async () => {
@@ -181,6 +182,27 @@ export default function PostPage() {
         window.addEventListener("auth-change", checkUser);
         return () => window.removeEventListener("auth-change", checkUser);
     }, []);
+
+    useEffect(() => {
+        const event = new CustomEvent("zen-mode-change", { detail: { isZenMode } });
+        window.dispatchEvent(event);
+    }, [isZenMode]);
+
+    useEffect(() => {
+        if (!isZenMode || !sentinelRef.current) return;
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setIsZenMode(false);
+                }
+            },
+            { threshold: 0.1 } // Detect as soon as 10% is visible
+        );
+
+        observer.observe(sentinelRef.current);
+        return () => observer.disconnect();
+    }, [isZenMode]);
 
     // Sync userVote with post.votes data
     useEffect(() => {
@@ -825,6 +847,9 @@ date: ${new Date(post.created_at).toISOString()}
                     <article>
                         <MarkdownRenderer content={post.content} />
                     </article>
+
+                    {/* Sentinel to exit Zen Mode automatically at the end */}
+                    <div ref={sentinelRef} className="h-20 w-full" />
 
                     <div className={isZenMode ? "hidden" : ""}>
                         <hr className="border-zinc-200 dark:border-zinc-800" />
