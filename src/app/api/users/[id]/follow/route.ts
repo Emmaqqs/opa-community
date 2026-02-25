@@ -28,15 +28,6 @@ export async function POST(
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Insert follow notification
-    if (user.id !== followingId) {
-        await supabaseServer.from('notifications').insert({
-            user_id: followingId,
-            actor_id: user.id,
-            type: 'follow'
-        });
-    }
-
     return NextResponse.json({ success: true });
 }
 

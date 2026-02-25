@@ -73,7 +73,7 @@ export default function UserProfilePage({ params }: PageProps) {
                 if (currentUser && currentUser.id !== profileData.id) {
                     const { data: followData } = await supabase
                         .from('follows')
-                        .select('id')
+                        .select('follower_id')
                         .eq('follower_id', currentUser.id)
                         .eq('following_id', profileData.id)
                         .maybeSingle();
