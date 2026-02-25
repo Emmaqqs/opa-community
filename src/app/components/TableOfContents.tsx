@@ -8,7 +8,7 @@ interface TOCItem {
     level: number;
 }
 
-export default function TableOfContents() {
+export default function TableOfContents({ onItemClick }: { onItemClick?: () => void }) {
     const [headings, setHeadings] = useState<TOCItem[]>([]);
     const [activeId, setActiveId] = useState<string>("");
 
@@ -61,10 +61,11 @@ export default function TableOfContents() {
                             onClick={(e) => {
                                 e.preventDefault();
                                 document.getElementById(heading.id)?.scrollIntoView({ behavior: "smooth" });
+                                if (onItemClick) onItemClick();
                             }}
                             className={`text-sm transition-colors block py-0.5 ${activeId === heading.id
-                                    ? "text-zinc-900 dark:text-white font-bold"
-                                    : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
+                                ? "text-zinc-900 dark:text-white font-bold"
+                                : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
                                 }`}
                         >
                             {heading.text}

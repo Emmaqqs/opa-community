@@ -9,7 +9,7 @@ import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
 import { calculateReadingTime } from "@/lib/utils/reading-time";
-import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3, CheckCircle, HelpCircle, CheckCircle2, FileText, Link as LinkIcon, MessageCircle } from "lucide-react";
+import { Bookmark, Maximize2, Minimize2, Share2, ChevronUp, ChevronDown, Trash2, Download, UserPlus, UserCheck, Edit3, CheckCircle, HelpCircle, CheckCircle2, FileText, Link as LinkIcon, MessageCircle, Clock, Menu, X, List } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 import MentionTextarea from "@/app/components/MentionTextarea";
@@ -169,6 +169,8 @@ export default function PostPage() {
     const [followLoading, setFollowLoading] = useState(false);
 
     const [alertState, setAlertState] = useState<{ message: string; onConfirm?: () => void } | null>(null);
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isTOCDrawerOpen, setIsTOCDrawerOpen] = useState(false);
 
     useEffect(() => {
         const checkUser = async () => {
@@ -208,11 +210,14 @@ export default function PostPage() {
     }, [user, post]);
 
     useEffect(() => {
+        const controller = new AbortController();
+        const signal = controller.signal;
+
         async function fetchData() {
             try {
                 const [postRes, allPostsRes] = await Promise.all([
-                    fetch(`/api/posts/${slug}`),
-                    fetch("/api/posts")
+                    fetch(`/api/posts/${slug}`, { signal }),
+                    fetch("/api/posts", { signal })
                 ]);
 
                 if (!postRes.ok) throw new Error("Not found");
@@ -233,14 +238,17 @@ export default function PostPage() {
                 // Check bookmark status
                 const bookmarks = JSON.parse(localStorage.getItem("bookmarks") || "[]");
                 setIsBookmarked(bookmarks.includes(postData.id));
-            } catch (err) {
+            } catch (err: any) {
+                if (err.name === "AbortError") return; // Petición cancelada, ignorar
                 console.error(err);
                 setError(true);
             } finally {
-                setLoading(false);
+                if (!signal.aborted) setLoading(false);
             }
         }
         if (slug) fetchData();
+
+        return () => controller.abort();
     }, [slug]);
 
     const handleVote = async (value: number) => {
@@ -510,12 +518,14 @@ date: ${new Date(post.created_at).toISOString()}
         <div className={`flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 ${isZenMode ? "max-w-3xl mx-auto" : ""}`}>
 
             {/* Navigation & Controls */}
-            <div className={`flex items-center justify-between ${isZenMode ? "hidden" : ""}`}>
+            <div className={`flex items-center justify-between min-w-0 ${isZenMode ? "hidden" : ""}`}>
                 <Breadcrumbs items={[
                     { label: post.categories?.[0]?.name || "Posts", href: `/?category=${post.categories?.[0]?.name.toLowerCase()}` },
                     { label: post.title, href: `/post/${post.slug}` }
                 ]} />
-                <div className="flex items-center gap-2">
+
+                {/* Desktop Controls Only */}
+                <div className="hidden sm:flex items-center gap-2">
                     <button
                         onClick={() => setIsZenMode(true)}
                         className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 transition-colors"
@@ -537,6 +547,7 @@ date: ${new Date(post.created_at).toISOString()}
                     >
                         <Bookmark size={18} fill={isBookmarked ? "currentColor" : "none"} />
                     </button>
+
                     {user?.id === post.user_id && (
                         <div className="flex items-center gap-1 border-l pl-2 ml-2 border-zinc-200 dark:border-zinc-800">
                             <Link
@@ -558,12 +569,158 @@ date: ${new Date(post.created_at).toISOString()}
                 </div>
             </div>
 
+            {/* Mobile Bottom Floating Dock (Glass-Dock) */}
+            <div className={`sm:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-md transition-all duration-500 ease-out ${isZenMode ? "translate-y-24 opacity-0" : "translate-y-0 opacity-100"}`}>
+                <div className="bg-zinc-950/90 dark:bg-zinc-900/95 backdrop-blur-2xl border border-white/10 rounded-[28px] h-14 px-3 flex items-center justify-between shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+
+                    {/* Voting Unit (No score for space) */}
+                    <div className="flex items-center gap-1 bg-white/5 rounded-full p-1 border border-white/5">
+                        <button
+                            onClick={(e) => { e.stopPropagation(); handleVote(1); }}
+                            className={`p-1.5 rounded-full transition-all active:scale-75 ${userVote === 1 ? 'bg-orange-500 text-white shadow-lg' : 'text-zinc-400 hover:text-white'}`}
+                        >
+                            <ChevronUp size={20} />
+                        </button>
+                        <button
+                            onClick={(e) => { e.stopPropagation(); handleVote(-1); }}
+                            className={`p-1.5 rounded-full transition-all active:scale-75 ${userVote === -1 ? 'bg-blue-500 text-white shadow-lg' : 'text-zinc-400 hover:text-white'}`}
+                        >
+                            <ChevronDown size={20} />
+                        </button>
+                    </div>
+
+                    {/* Quick Actions Docked */}
+                    <div className="flex items-center gap-0.5">
+                        <button
+                            onClick={() => setIsZenMode(true)}
+                            className="p-2 rounded-full text-zinc-400 hover:text-white hover:bg-white/5 transition-all"
+                            title="Modo Zen"
+                        >
+                            <Maximize2 size={18} />
+                        </button>
+                        <button
+                            onClick={toggleBookmark}
+                            className={`p-2 rounded-full transition-all ${isBookmarked ? "text-yellow-500" : "text-zinc-400 hover:text-zinc-200"}`}
+                            title="Favoritos"
+                        >
+                            <Bookmark size={18} fill={isBookmarked ? "currentColor" : "none"} />
+                        </button>
+                        <button
+                            onClick={() => document.getElementById('comments-section')?.scrollIntoView({ behavior: 'smooth' })}
+                            className="p-2 rounded-full text-zinc-400 hover:text-white transition-all relative"
+                            title="Comentarios"
+                        >
+                            <MessageCircle size={18} />
+                            {(post.comments_count || 0) > 0 && (
+                                <span className="absolute top-1 right-1 bg-white text-black text-[7px] font-black w-3 h-3 rounded-full flex items-center justify-center">
+                                    {post.comments_count}
+                                </span>
+                            )}
+                        </button>
+                        <button
+                            onClick={() => setIsTOCDrawerOpen(true)}
+                            className={`p-2 rounded-full transition-all group ${isTOCDrawerOpen ? "text-white bg-white/10" : "text-zinc-400 hover:text-white"}`}
+                            title="Tabla de Contenidos"
+                        >
+                            <List size={18} className="group-active:scale-95 transition-transform" />
+                        </button>
+                    </div>
+
+                    <div className="w-[1px] h-6 bg-white/10 mx-1" />
+
+                    {/* Expand More Options Button */}
+                    <button
+                        onClick={() => setIsMobileMenuOpen(true)}
+                        className="w-10 h-10 flex items-center justify-center bg-white/10 text-white rounded-2xl active:scale-90 transition-all hover:bg-white/20"
+                        title="Más opciones"
+                    >
+                        <Menu size={20} />
+                    </button>
+                </div>
+            </div>
+
+            {/* Mobile Bottom Sheet Menu */}
+            {isMobileMenuOpen && !isZenMode && (
+                <div className="sm:hidden fixed inset-0 z-[60] animate-in fade-in duration-300">
+                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsMobileMenuOpen(false)} />
+                    <div className="absolute bottom-0 left-0 right-0 bg-white dark:bg-zinc-950 rounded-t-[32px] border-t border-zinc-200 dark:border-zinc-800 p-8 pt-10 shadow-3xl animate-in slide-in-from-bottom-full duration-500 max-h-[90vh] overflow-y-auto">
+                        {/* Drag Handle */}
+                        <div className="absolute top-4 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full" />
+
+                        <div className="flex flex-col gap-10">
+                            <div className="flex flex-col gap-4">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400 px-1">Opciones</h3>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <button
+                                        onClick={() => { exportToMarkdown(); setIsMobileMenuOpen(false); }}
+                                        className="flex items-center gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-bold active:scale-95 transition-all group"
+                                    >
+                                        <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-active:scale-90 transition-transform">
+                                            <Download size={18} />
+                                        </div>
+                                        <span className="truncate">Exportar MD</span>
+                                    </button>
+
+                                    {user?.id === post.user_id && (
+                                        <Link
+                                            href={`/edit/${post.id}`}
+                                            className="flex items-center gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-bold active:scale-95 transition-all"
+                                        >
+                                            <div className="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
+                                                <Edit3 size={18} />
+                                            </div>
+                                            <span className="truncate">Editar</span>
+                                        </Link>
+                                    )}
+
+                                    {user?.id === post.user_id && (
+                                        <button
+                                            onClick={() => { handleDeletePost(); setIsMobileMenuOpen(false); }}
+                                            className="flex items-center gap-3 p-4 rounded-2xl bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/50 text-sm font-bold text-red-600 dark:text-red-400 active:scale-95 col-span-2 transition-all"
+                                        >
+                                            <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                                                <Trash2 size={18} />
+                                            </div>
+                                            <span>Eliminar Publicación</span>
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Dedicated Mobile TOC Drawer */}
+            {isTOCDrawerOpen && !isZenMode && (
+                <div className="sm:hidden fixed inset-0 z-[60] animate-in fade-in duration-300">
+                    <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsTOCDrawerOpen(false)} />
+                    <div className="absolute bottom-4 left-4 right-4 bg-white dark:bg-zinc-950 rounded-[32px] border border-zinc-200 dark:border-zinc-800 p-8 pt-12 shadow-3xl animate-in slide-in-from-bottom-full duration-500 ease-out max-h-[80vh] overflow-y-auto scrollbar-hide">
+                        {/* Drag Handle */}
+                        <div className="absolute top-5 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full" />
+
+                        <div className="flex flex-col gap-6">
+                            <div className="flex items-center justify-between px-1">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400">Tabla de Contenido</h3>
+                                <button onClick={() => setIsTOCDrawerOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500">
+                                    <X size={14} />
+                                </button>
+                            </div>
+                            <div className="px-1 pb-4">
+                                <TableOfContents onItemClick={() => setIsTOCDrawerOpen(false)} />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {isZenMode && (
                 <button
                     onClick={() => setIsZenMode(false)}
-                    className="fixed top-8 right-8 p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full shadow-2xl z-50 hover:scale-110 transition-transform flex items-center gap-2 text-xs font-bold"
+                    className="fixed bottom-8 right-8 p-4 bg-zinc-950/70 backdrop-blur-xl border border-white/10 text-white rounded-2xl shadow-2xl z-50 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest"
                 >
-                    <Minimize2 size={16} /> ESC SALIR ZEN
+                    <Minimize2 size={18} />
+                    <span>Salir de Zen</span>
                 </button>
             )}
 
@@ -649,19 +806,17 @@ date: ${new Date(post.created_at).toISOString()}
                                             </button>
                                         )}
                                     </div>
-                                    <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+                                    <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-medium">
                                         <span>{new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</span>
                                         <span>•</span>
-                                        <span>{readingTime} min</span>
+                                        <div className="flex items-center gap-1">
+                                            <Clock size={10} />
+                                            <span>{readingTime} min de lectura</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="sm:hidden flex items-center gap-2 bg-zinc-100 dark:bg-zinc-900 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-zinc-800">
-                                <button onClick={() => handleVote(1)} className={userVote === 1 ? 'text-orange-600' : 'text-zinc-400'}><ChevronUp size={20} /></button>
-                                <span className="font-black text-xs min-w-[12px] text-center">{score}</span>
-                                <button onClick={() => handleVote(-1)} className={userVote === -1 ? 'text-blue-600' : 'text-zinc-400'}><ChevronDown size={20} /></button>
-                            </div>
                         </div>
                     </header>
 
@@ -689,7 +844,7 @@ date: ${new Date(post.created_at).toISOString()}
                         <hr className="border-zinc-200 dark:border-zinc-800" />
 
                         {/* Comments Section */}
-                        <section className="flex flex-col gap-8 mb-20">
+                        <section id="comments-section" className="flex flex-col gap-8 mb-24">
                             <h3 className="text-2xl font-black tracking-tight">Comentarios ({post.comments.length})</h3>
 
                             <div className="flex flex-col gap-6">
@@ -746,30 +901,32 @@ date: ${new Date(post.created_at).toISOString()}
                 </div>
 
                 {/* Sidebar TOC */}
-                {!isZenMode && (
-                    <aside className="hidden lg:block w-64 sticky top-24 self-start">
-                        <TableOfContents />
+                {
+                    !isZenMode && (
+                        <aside className="hidden lg:block w-64 sticky top-24 self-start">
+                            <TableOfContents />
 
-                        <div className="mt-12 flex flex-col gap-4 p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800">
-                            <span className="text-xs font-black uppercase tracking-widest text-zinc-400">Acciones</span>
-                            <button
-                                onClick={toggleBookmark}
-                                className="flex items-center gap-2 text-sm font-bold hover:text-zinc-600 transition-colors"
-                            >
-                                <Bookmark size={16} fill={isBookmarked ? "currentColor" : "none"} className={isBookmarked ? "text-yellow-500" : ""} />
-                                {isBookmarked ? "Ya en Favoritos" : "Guardar para después"}
-                            </button>
-                            <button
-                                onClick={handleShare}
-                                className="relative flex items-center gap-2 text-sm font-bold hover:text-zinc-600 transition-colors"
-                            >
-                                <Share2 size={16} />
-                                {shareTooltip ? "¡Copiado!" : "Compartir"}
-                            </button>
-                        </div>
-                    </aside>
-                )}
-            </div>
+                            <div className="mt-12 flex flex-col gap-4 p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800">
+                                <span className="text-xs font-black uppercase tracking-widest text-zinc-400">Acciones</span>
+                                <button
+                                    onClick={toggleBookmark}
+                                    className="flex items-center gap-2 text-sm font-bold hover:text-zinc-600 transition-colors"
+                                >
+                                    <Bookmark size={16} fill={isBookmarked ? "currentColor" : "none"} className={isBookmarked ? "text-yellow-500" : ""} />
+                                    {isBookmarked ? "Ya en Favoritos" : "Guardar para después"}
+                                </button>
+                                <button
+                                    onClick={handleShare}
+                                    className="relative flex items-center gap-2 text-sm font-bold hover:text-zinc-600 transition-colors"
+                                >
+                                    <Share2 size={16} />
+                                    {shareTooltip ? "¡Copiado!" : "Compartir"}
+                                </button>
+                            </div>
+                        </aside>
+                    )
+                }
+            </div >
 
             <Modal isOpen={!!alertState} onClose={() => setAlertState(null)} title="Aviso" actions={
                 alertState?.onConfirm && (
@@ -784,6 +941,6 @@ date: ${new Date(post.created_at).toISOString()}
             }>
                 {alertState?.message}
             </Modal>
-        </div>
+        </div >
     );
 }
