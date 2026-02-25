@@ -249,30 +249,7 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                     Recursos técnicos y soluciones compartidas por el equipo.
                 </p>
 
-                <div className="relative mt-4">
-                    {/* Types Tabs (Primary Navigation) */}
-                    <div className="flex bg-zinc-100/80 dark:bg-zinc-900/50 backdrop-blur-md p-1.5 rounded-2xl w-full sm:w-fit overflow-x-auto scrollbar-hide shadow-inner border border-zinc-200/50 dark:border-zinc-800/50">
-                        {[
-                            { id: 'Todos', label: 'Feed Principal', icon: <Component size={14} /> },
-                            { id: 'discussion', label: 'Discusiones', icon: <MessageCircle size={14} className={selectedType === 'discussion' ? 'text-rose-500' : ''} /> },
-                            { id: 'question', label: 'Preguntas', icon: <HelpCircle size={14} className={selectedType === 'question' ? 'text-yellow-500' : ''} /> },
-                            { id: 'note', label: 'Notas', icon: <FileText size={14} className={selectedType === 'note' ? 'text-violet-500' : ''} /> },
-                            { id: 'resource', label: 'Recursos', icon: <LinkIcon size={14} className={selectedType === 'resource' ? 'text-emerald-500' : ''} /> }
-                        ].map((t) => (
-                            <button
-                                key={t.id}
-                                onClick={() => handleTypeChange(t.id)}
-                                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-300 whitespace-nowrap flex-1 justify-center sm:flex-none ${selectedType === t.id
-                                    ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white"
-                                    : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50"
-                                    }`}
-                            >
-                                {t.icon}
-                                {t.label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
+
 
                 {/* Search and Sort Row */}
                 <div className="flex flex-col sm:flex-row gap-4 mt-2">
