@@ -53,3 +53,61 @@ export function getCommentEmailHtml(postTitle: string, userWhoCommented: string,
     </div>
     `;
 }
+
+export function getMentionEmailHtml(actorName: string, postTitle: string, postUrl: string) {
+    return `
+    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
+        <h2 style="color: #ffffff; font-size: 24px;">Te han mencionado 🏷️</h2>
+        <p style="color: #a1a1aa; font-size: 16px;">
+            <strong>${actorName}</strong> te ha mencionado en la publicación: 
+            <em style="color: #ffffff;">"${postTitle}"</em>
+        </p>
+        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
+            Ver mención
+        </a>
+    </div>
+    `;
+}
+
+export function getFollowEmailHtml(actorName: string, profileUrl: string) {
+    return `
+    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
+        <h2 style="color: #ffffff; font-size: 24px;">Tienes un nuevo seguidor 👋</h2>
+        <p style="color: #a1a1aa; font-size: 16px;">
+            ¡Genial! <strong>${actorName}</strong> ahora te sigue en OPA. Tu red técnica está creciendo.
+        </p>
+        <a href="${profileUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
+            Ver perfil de ${actorName}
+        </a>
+    </div>
+    `;
+}
+
+export function getAcceptedAnswerEmailHtml(postTitle: string, postUrl: string) {
+    return `
+    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
+        <h2 style="color: #ffffff; font-size: 24px;">¡Pregunta Resuelta! ✅</h2>
+        <p style="color: #a1a1aa; font-size: 16px;">
+            La pregunta <em style="color: #ffffff;">"${postTitle}"</em> en la que participaste ha sido marcada como resuelta con una mejor respuesta.
+        </p>
+        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
+            Ver solución
+        </a>
+    </div>
+    `;
+}
+
+export function getNewPostEmailHtml(actorName: string, postTitle: string, postUrl: string) {
+    return `
+    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
+        <h2 style="color: #ffffff; font-size: 24px;">Nuevo post de alguien que sigues 🚀</h2>
+        <p style="color: #a1a1aa; font-size: 16px;">
+            <strong>${actorName}</strong> acaba de publicar algo nuevo: <em style="color: #ffffff;">"${postTitle}"</em>.
+        </p>
+        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
+            Leer publicación
+        </a>
+    </div>
+    `;
+}
+
