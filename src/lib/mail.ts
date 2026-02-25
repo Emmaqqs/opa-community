@@ -1,0 +1,55 @@
+import { Resend } from 'resend';
+
+// Inicializamos Resend con la API Key de las variables de entorno
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+interface SendEmailParams {
+    to: string;
+    subject: string;
+    html: string;
+}
+
+/**
+ * Utilidad para enviar correos electrónicos usando Resend
+ */
+export async function sendEmail({ to, subject, html }: SendEmailParams) {
+    try {
+        const { data, error } = await resend.emails.send({
+            from: 'OPA <demo@example.com>', // Por ahora usamos el dominio de prueba de Resend
+            to,
+            subject,
+            html,
+        });
+
+        if (error) {
+            console.error("Error de Resend:", error);
+            return { success: false, error };
+        }
+
+        return { success: true, data };
+    } catch (err) {
+        console.error("Error enviando email:", err);
+        return { success: false, error: err };
+    }
+}
+
+export function getCommentEmailHtml(postTitle: string, userWhoCommented: string, commentContent: string, postUrl: string) {
+    return `
+    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
+        <h2 style="color: #ffffff; font-size: 24px;">¡Nuevo comentario en tu post!</h2>
+        <p style="color: #a1a1aa; font-size: 16px;">
+            <strong>${userWhoCommented}</strong> ha comentado en tu publicación: 
+            <em style="color: #ffffff;">"${postTitle}"</em>
+        </p>
+        <div style="background-color: #121214; border: 1px solid #27272a; padding: 20px; border-radius: 12px; margin: 20px 0;">
+            <p style="color: #f4f4f5; margin: 0;">${commentContent}</p>
+        </div>
+        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
+            Ver comentario completo
+        </a>
+        <p style="color: #52525b; font-size: 12px; margin-top: 30px;">
+            Atentamente,<br>El equipo de OPA
+        </p>
+    </div>
+    `;
+}

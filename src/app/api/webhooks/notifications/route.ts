@@ -1,0 +1,64 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase/client";
+import { sendEmail, getCommentEmailHtml } from "@/lib/mail";
+
+export async function POST(request: Request) {
+    try {
+        const payload = await request.json();
+        const { type: eventType, record } = payload;
+
+        console.log("🔔 Webhook recibido:", eventType, record.type);
+
+        // Solo procesamos si es una nueva notificación de tipo 'comment'
+        if (eventType === 'INSERT' && record.type === 'comment') {
+            // 1. Obtener detalles de la notificación
+            const { data: notification, error: fetchError } = await supabase
+                .from('notifications')
+                .select(`
+                    id,
+                    post_id,
+                    actor:actor_id (username),
+                    user_id
+                `)
+                .eq('id', record.id)
+                .single();
+
+            if (fetchError || !notification) throw fetchError;
+
+            // 2. Obtener info del Post
+            const { data: post } = await supabase
+                .from('posts')
+                .select('title, slug')
+                .eq('id', notification.post_id)
+                .single();
+
+            // 3. Enviar el Email
+            // IMPORTANTE: Resend en modo gratuito solo envía a TU email de registro
+            const myTestEmail = "TU_EMAIL_AQUI"; // <--- CAMBIA ESTO
+
+            const actorName = (notification.actor as any)?.username || "Alguien";
+            const postTitle = post?.title || "tu publicación";
+            const postUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/post/${post?.slug}`;
+
+            console.log(`📧 Enviando correo de notificación a ${myTestEmail}...`);
+
+            await sendEmail({
+                to: myTestEmail,
+                subject: `💬 ${actorName} comentó tu publicación`,
+                html: getCommentEmailHtml(
+                    postTitle,
+                    actorName,
+                    "Has recibido una nueva respuesta en OPA. Entra para ver qué han dicho.",
+                    postUrl
+                )
+            });
+
+            return NextResponse.json({ success: true, message: "Email sent" });
+        }
+
+        return NextResponse.json({ success: true, message: "Notification ignored" });
+    } catch (error: any) {
+        console.error("❌ Error en Webhook de Email:", error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}
