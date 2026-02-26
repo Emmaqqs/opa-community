@@ -57,7 +57,7 @@ export default function LoginPage() {
                                 required
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="demo@example.com"
+                                placeholder="tu@ejemplo.com"
                                 className="w-full h-12 pl-12 pr-4 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all text-sm"
                             />
                         </div>
@@ -66,9 +66,9 @@ export default function LoginPage() {
                     <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between px-1">
                             <label className="text-xs font-black uppercase tracking-widest text-zinc-400">Contraseña</label>
-                            <button type="button" className="text-[10px] font-black uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">
+                            <Link href="/forgot-password" className="text-[10px] font-black uppercase tracking-widest text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">
                                 Olvidé mi contraseña
-                            </button>
+                            </Link>
                         </div>
                         <div className="relative">
                             <Lock className="absolute left-4 top-3.5 text-zinc-400" size={18} />
