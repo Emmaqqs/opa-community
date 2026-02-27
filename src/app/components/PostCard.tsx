@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Post } from "@/lib/types";
 import { Clock, MessageSquare, ChevronUp, ChevronDown, Play, HelpCircle, CheckCircle2, FileText, Link as LinkIcon, MessageCircle, Bookmark } from "lucide-react";
@@ -95,8 +96,10 @@ export default function PostCard({ post }: PostCardProps) {
         return () => window.removeEventListener("auth-change", checkUser);
     }, []);
 
-    // Sync userVote with post.votes data
+    // Sync state with incoming props
     useEffect(() => {
+        setScore(post.score || 0);
+
         if (user && post.votes) {
             const existingVote = post.votes.find((v: any) => v.user_id === user.id);
             if (existingVote) setUserVote(existingVote.value);
@@ -104,7 +107,9 @@ export default function PostCard({ post }: PostCardProps) {
         } else {
             setUserVote(0);
         }
-    }, [user, post.votes]);
+    }, [user, post.votes, post.score]);
+
+    const [isVoting, setIsVoting] = useState(false);
 
     const handleVote = async (e: React.MouseEvent, value: number) => {
         e.preventDefault();
@@ -114,12 +119,23 @@ export default function PostCard({ post }: PostCardProps) {
             return;
         }
 
+        if (isVoting) return; // Prevent double clicks or rapid changes
+
         const newValue = userVote === value ? 0 : value;
-        const scoreDiff = newValue - userVote;
+
+        // Simulación visual solicitada: Siempre saltar de a 1, ignorando el salto de 2 real
+        let uiDiff = 0;
+        if (value === 1 && userVote !== 1) uiDiff = 1;
+        else if (value === -1 && userVote !== -1) uiDiff = -1;
+        else if (userVote === 1 && value === 1) uiDiff = -1; // Cancelar Upvote
+        else if (userVote === -1 && value === -1) uiDiff = 1; // Cancelar Downvote
+
+        const oldVote = userVote;
 
         // Optimistic update
-        setScore(prev => prev + scoreDiff);
+        setScore(prev => prev + uiDiff);
         setUserVote(newValue);
+        setIsVoting(true);
 
         try {
             const token = await authService.getToken();
@@ -137,16 +153,16 @@ export default function PostCard({ post }: PostCardProps) {
                 throw new Error(data.error || "Error al votar");
             }
 
-            const data = await res.json();
-            if (data.success) {
-                setScore(data.vote_score);
-            }
+            // Ya no sobrescribimos con data.vote_score porque Next.js traería el salto real de ±2 o 0 
+            // y rompería tu ilusión visual de ±1 en los milisegundos siguientes. Al recargar ya se iguala a BD.
         } catch (err: any) {
             console.error(err);
             setAlertMsg(err.message);
             // Revert on error
-            setScore(prev => prev - scoreDiff);
-            setUserVote(userVote);
+            setScore(prev => prev - uiDiff);
+            setUserVote(oldVote);
+        } finally {
+            setIsVoting(false);
         }
     };
 
@@ -196,9 +212,9 @@ export default function PostCard({ post }: PostCardProps) {
                                     }}
                                     className="flex items-center gap-1.5 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors"
                                 >
-                                    <div className="h-5 w-5 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-[8px] font-bold text-black dark:text-white">
+                                    <div className="relative flex-shrink-0 h-5 w-5 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-[8px] font-bold text-black dark:text-white">
                                         {post.profiles?.avatar_url ? (
-                                            <img src={post.profiles.avatar_url} className="w-full h-full object-cover" />
+                                            <Image src={post.profiles.avatar_url} alt={post.profiles.username || "avatar"} fill className="object-cover" />
                                         ) : post.profiles?.username?.[0]?.toUpperCase() || "U"}
                                     </div>
                                     <span className="text-zinc-900 dark:text-zinc-300">{post.profiles?.username}</span>
@@ -312,8 +328,8 @@ export default function PostCard({ post }: PostCardProps) {
                                 {stripMarkdown(post.content) || "Sin contenido..."}
                             </p>
                             {imgMatch ? (
-                                <div className="w-16 h-16 rounded-xl overflow-hidden shadow-sm flex-shrink-0 border border-zinc-200 dark:border-zinc-800">
-                                    <img src={imgMatch[1]} className="w-full h-full object-cover" />
+                                <div className="relative w-16 h-16 rounded-xl overflow-hidden shadow-sm flex-shrink-0 border border-zinc-200 dark:border-zinc-800">
+                                    <Image src={imgMatch[1]} alt="Preview" fill className="object-cover" />
                                 </div>
                             ) : codeMatch ? (
                                 <div className="w-20 h-16 rounded-xl overflow-hidden shadow-sm flex-shrink-0 border border-zinc-200 dark:border-zinc-800 bg-zinc-950 p-2 relative">

@@ -1,8 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import CopyButton from "./CopyButton";
 import DOMPurify from "isomorphic-dompurify";
@@ -10,6 +10,8 @@ import { authService } from "@/lib/auth";
 import TikTokEmbed from "./TikTokEmbed";
 import { visit } from "unist-util-visit";
 import { memo } from "react";
+
+const SyntaxHighlighter = dynamic(() => import("react-syntax-highlighter").then(mod => mod.Prism), { ssr: false });
 
 interface MarkdownRendererProps {
     content: string;

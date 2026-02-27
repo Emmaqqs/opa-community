@@ -8,6 +8,8 @@ cloudinary.config({
     api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search");
@@ -83,10 +85,26 @@ export async function GET(request: Request) {
     // Now done natively via inner join in Supabase
     // so pagination will accurately grab 10 matching posts.
 
+    const cursorDate = searchParams.get("cursor_date");
+    const cursorScore = searchParams.get("cursor_score");
+
     // Pagination
-    const from = page * limit;
-    const to = from + limit - 1;
-    query = query.range(from, to);
+    if (cursorDate) {
+        if (isNewSort) {
+            query = query.lt('created_at', cursorDate);
+        } else if (cursorScore) {
+            // For hot/trending feed, cursor is both score and date
+            query = query.or(`vote_score.lt.${cursorScore},and(vote_score.eq.${cursorScore},created_at.lt.${cursorDate})`);
+        }
+    } else {
+        // Fallback to offset pagination if no cursor provided (e.g. initial load)
+        const from = page * limit;
+        const to = from + limit - 1;
+        query = query.range(from, to);
+    }
+
+    // Always limit to the requested amount
+    query = query.limit(limit);
 
     const { data, error } = await query;
 

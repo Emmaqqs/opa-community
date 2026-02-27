@@ -178,6 +178,14 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                 params.append("sort", sortMode === 'following' ? 'hot' : sortMode);
             }
 
+            if (posts.length > 0) {
+                const lastPost = posts[posts.length - 1];
+                params.append("cursor_date", lastPost.created_at);
+                if (sortMode === 'hot') {
+                    params.append("cursor_score", (lastPost.score || 0).toString());
+                }
+            }
+
             const res = await fetch(`/api/posts?${params.toString()}`);
             if (res.ok) {
                 const data = await res.json();

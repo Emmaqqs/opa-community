@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
 import { authService, User } from "@/lib/auth";
 import { LogOut, User as UserIcon, Plus, Bell, MessageSquare, ArrowBigUp, Trash2, Search } from "lucide-react";
@@ -144,7 +145,9 @@ export default function Navbar() {
             <div className="container-custom flex h-16 items-center justify-between">
                 <div className="flex flex-shrink-0 items-center gap-8">
                     <Link href="/" className="flex items-center gap-2 group">
-                        <img src="/opa-logo.png" alt="OPA Logo" className="h-8 w-8 object-contain transition-all duration-300 group-hover:scale-110 drop-shadow-md" />
+                        <div className="relative h-8 w-8">
+                            <Image src="/opa-logo.png" alt="OPA Logo" fill className="object-contain transition-all duration-300 group-hover:scale-110 drop-shadow-md" sizes="32px" />
+                        </div>
                         <span className="text-xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-zinc-900 to-zinc-600 dark:from-white dark:to-zinc-400">OPA</span>
                     </Link>
                 </div>
@@ -282,7 +285,7 @@ export default function Navbar() {
                                                         >
                                                             <div className="h-8 w-8 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex-shrink-0 relative">
                                                                 {n.actor?.avatar_url ? (
-                                                                    <img src={n.actor.avatar_url} alt={n.actor.username} className="h-full w-full object-cover" />
+                                                                    <Image src={n.actor.avatar_url} alt={n.actor.username || "avatar"} fill className="object-cover" sizes="32px" />
                                                                 ) : (
                                                                     <div className="h-full w-full flex items-center justify-center text-[10px] font-bold">
                                                                         {n.actor?.username?.[0]?.toUpperCase()}
