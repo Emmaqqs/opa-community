@@ -14,6 +14,21 @@ interface PostCardProps {
     post: Post;
 }
 
+const stripMarkdown = (text: string) => {
+    if (!text) return "";
+    return text
+        .replace(/!\[.*?\]\(.*?\)/g, '') // Remove images completely
+        .replace(/\[(.*?)\]\(.*?\)/g, '$1') // Keep link text, remove url
+        .replace(/```[\s\S]*?```/g, '') // Remove code blocks completely
+        .replace(/`/g, '') // Remove inline code markers
+        .replace(/#{1,6}\s?/g, '') // Remove heading markers
+        .replace(/(\*\*|__|\*|_|~~)/g, '') // Remove bold/italic/strikethrough markers
+        .replace(/>\s?/g, '') // Remove blockquotes
+        .replace(/---/g, '') // Remove horizontal rules
+        .replace(/(?:^|\n)\s*[-*+]\s+/g, ' ') // Remove list markers
+        .trim();
+};
+
 export default function PostCard({ post }: PostCardProps) {
     const getHoverStyles = (type?: string, accepted?: boolean) => {
         switch (type) {
@@ -294,7 +309,7 @@ export default function PostCard({ post }: PostCardProps) {
                         {/* Rich Preview Box */}
                         <div className="flex items-start gap-4 p-3 bg-zinc-50/50 dark:bg-zinc-900/30 rounded-2xl border border-zinc-100 dark:border-zinc-800/80">
                             <p className="text-zinc-400 dark:text-zinc-500 text-sm line-clamp-2 leading-relaxed break-words font-medium flex-1">
-                                {post.content?.replace(/[#_*\[\]]/g, '').replace(/\(http.*?\)/g, '').replace(/`/g, '') || "Sin contenido..."}
+                                {stripMarkdown(post.content) || "Sin contenido..."}
                             </p>
                             {imgMatch ? (
                                 <div className="w-16 h-16 rounded-xl overflow-hidden shadow-sm flex-shrink-0 border border-zinc-200 dark:border-zinc-800">
