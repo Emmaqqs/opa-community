@@ -30,23 +30,46 @@ export async function POST(
             return NextResponse.json({ error: error.message }, { status: 500 });
         }
     } else {
-        // Upsert vote
-        const { error } = await supabaseServer
+        // En lugar de upsert (que tiene bugs con RLS y el objeto "old" del Trigger), usamos INSERT o UPDATE explícito
+        const { data: existingVote } = await supabaseServer
             .from('votes')
-            .upsert({
-                post_id: postId,
-                user_id: userId,
-                value: value
-            });
+            .select('value')
+            .eq('post_id', postId)
+            .eq('user_id', userId)
+            .single();
 
-        if (error) {
-            console.error("Error upserting vote:", error);
-            return NextResponse.json({ error: error.message }, { status: 500 });
+        if (existingVote) {
+            // Ya existía un voto, actualizamos al nuevo valor
+            const { error: updateError } = await supabaseServer
+                .from('votes')
+                .update({ value: value })
+                .eq('post_id', postId)
+                .eq('user_id', userId);
+
+            if (updateError) {
+                console.error("Error updating vote:", updateError);
+                return NextResponse.json({ error: updateError.message }, { status: 500 });
+            }
+        } else {
+            // Es un voto completamente nuevo
+            const { error: insertError } = await supabaseServer
+                .from('votes')
+                .insert({
+                    post_id: postId,
+                    user_id: userId,
+                    value: value
+                });
+
+            if (insertError) {
+                console.error("Error inserting vote:", insertError);
+                return NextResponse.json({ error: insertError.message }, { status: 500 });
+            }
         }
     }
 
     // Always fetch and return the CURRENT real score from the posts table (cached by triggers)
-    const { data: post, error: fetchError } = await supabase
+    // Use supabaseServer here so it relies on Auth headers and completely disables Next.js fetch cache
+    const { data: post, error: fetchError } = await supabaseServer
         .from('posts')
         .select('vote_score')
         .eq('id', postId)
