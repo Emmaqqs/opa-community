@@ -1,7 +1,8 @@
 import { Resend } from 'resend';
 
 // Inicializamos Resend con la API Key de las variables de entorno
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Fallback manual para no romper el Build process de Next.js
+const resend = new Resend(process.env.RESEND_API_KEY || 're_dummy_123');
 
 interface SendEmailParams {
     to: string;

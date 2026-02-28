@@ -4,7 +4,19 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Post, Comment } from "@/lib/types";
-import MarkdownRenderer from "@/app/components/MarkdownRenderer";
+import dynamic from "next/dynamic";
+const MarkdownRenderer = dynamic(() => import("@/app/components/MarkdownRenderer"), {
+    ssr: false,
+    loading: () => <div className="animate-pulse flex space-x-4">
+        <div className="flex-1 space-y-4 py-1">
+            <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded w-3/4"></div>
+            <div className="space-y-3">
+                <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded"></div>
+                <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded w-5/6"></div>
+            </div>
+        </div>
+    </div>
+});
 import Breadcrumbs from "@/app/components/Breadcrumbs";
 import TableOfContents from "@/app/components/TableOfContents";
 import PostCard from "@/app/components/PostCard";
@@ -167,6 +179,7 @@ export default function PostPage() {
     const [replyingTo, setReplyingTo] = useState<string | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
     const [followLoading, setFollowLoading] = useState(false);
+    const [isVoting, setIsVoting] = useState(false);
 
     const [alertState, setAlertState] = useState<{ message: string; onConfirm?: () => void } | null>(null);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -279,12 +292,23 @@ export default function PostPage() {
             return;
         }
 
+        if (isVoting) return; // Prevent double clicks or rapid changes
+
         const newValue = userVote === value ? 0 : value;
-        const scoreDiff = newValue - userVote;
+
+        // Simulación visual solicitada: Siempre saltar de a 1, ignorando el salto de 2 real
+        let uiDiff = 0;
+        if (value === 1 && userVote !== 1) uiDiff = 1;
+        else if (value === -1 && userVote !== -1) uiDiff = -1;
+        else if (userVote === 1 && value === 1) uiDiff = -1; // Cancelar Upvote
+        else if (userVote === -1 && value === -1) uiDiff = 1; // Cancelar Downvote
+
+        const oldVote = userVote;
 
         // Optimistic update
-        setScore(prev => prev + scoreDiff);
+        setScore(prev => prev + uiDiff);
         setUserVote(newValue);
+        setIsVoting(true);
 
         try {
             const token = await authService.getToken();
@@ -302,15 +326,16 @@ export default function PostPage() {
                 throw new Error(data.error || "Error al votar");
             }
 
-            const data = await res.json();
-            if (data.success) {
-                setScore(data.vote_score);
-            }
+            // Ya no sobrescribimos con data.vote_score porque Next.js traería el salto real de ±2 o 0 
+            // y rompería tu ilusión visual de ±1 en los milisegundos siguientes. Al recargar ya se iguala a BD.
         } catch (err: any) {
             console.error(err);
             setAlertState({ message: err.message });
-            setScore(prev => prev - scoreDiff);
-            setUserVote(userVote);
+            // Revert on error
+            setScore(prev => prev - uiDiff);
+            setUserVote(oldVote);
+        } finally {
+            setIsVoting(false);
         }
     };
 

@@ -185,8 +185,8 @@ export default function Navbar() {
                                                         onClick={() => { setShowUserSearch(false); setSearchQuery(''); }}
                                                         className="flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
                                                     >
-                                                        <div className="h-8 w-8 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden flex-shrink-0 flex items-center justify-center text-[10px] font-bold">
-                                                            {s.avatar_url ? <img src={s.avatar_url} className="h-full w-full object-cover" /> : s.username[0].toUpperCase()}
+                                                        <div className="h-8 w-8 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden flex-shrink-0 flex items-center justify-center text-[10px] font-bold relative">
+                                                            {s.avatar_url ? <Image src={s.avatar_url} alt={s.username} fill sizes="(max-width: 768px) 100vw, 32px" className="object-cover" /> : s.username[0].toUpperCase()}
                                                         </div>
                                                         <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">{s.username}</span>
                                                     </Link>
@@ -285,7 +285,7 @@ export default function Navbar() {
                                                         >
                                                             <div className="h-8 w-8 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex-shrink-0 relative">
                                                                 {n.actor?.avatar_url ? (
-                                                                    <Image src={n.actor.avatar_url} alt={n.actor.username || "avatar"} fill className="object-cover" sizes="32px" />
+                                                                    <Image src={n.actor.avatar_url} alt={n.actor.username || "avatar"} fill className="object-cover" sizes="(max-width: 768px) 100vw, 32px" />
                                                                 ) : (
                                                                     <div className="h-full w-full flex items-center justify-center text-[10px] font-bold">
                                                                         {n.actor?.username?.[0]?.toUpperCase()}
@@ -337,10 +337,10 @@ export default function Navbar() {
                             <div className="group relative">
                                 <Link
                                     href="/profile"
-                                    className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-zinc-300 transition-all text-xs font-bold"
+                                    className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-zinc-300 transition-all text-xs font-bold relative"
                                 >
                                     {user.avatar_url ? (
-                                        <img src={user.avatar_url} alt={user.username} className="h-full w-full object-cover" />
+                                        <Image src={user.avatar_url} alt={user.username} fill sizes="(max-width: 768px) 100vw, 40px" className="object-cover" />
                                     ) : (
                                         user.username?.[0]?.toUpperCase() || "U"
                                     )}

@@ -1,7 +1,17 @@
 import FeedManager from "./components/FeedManager";
 import { supabase } from "@/lib/supabase/client";
+import { unstable_cache } from "next/cache";
 
 export const dynamic = "force-dynamic";
+
+const getCachedCategories = unstable_cache(
+  async () => {
+    const { data } = await supabase.from('categories').select('*').order('name');
+    return data || [];
+  },
+  ['categories-list'],
+  { revalidate: 3600 } // Cachear duramente las categorías durante 1 hora
+);
 
 export default async function Home({
   searchParams,
@@ -12,11 +22,8 @@ export default async function Home({
   const category = (typeof resolvedSearchParams?.category === 'string') ? resolvedSearchParams.category : undefined;
   const type = (typeof resolvedSearchParams?.type === 'string') ? resolvedSearchParams.type : undefined;
 
-  // 1. Fetch Categories
-  const { data: categories } = await supabase
-    .from('categories')
-    .select('*')
-    .order('name');
+  // 1. Fetch Categories (Cached)
+  const categories = await getCachedCategories();
 
   // 2. Fetch Initial Posts (SSR) - Hot feed
   let selectQuery = `

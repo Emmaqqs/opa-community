@@ -2,6 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Calendar, FileText, Users, UserPlus, UserCheck } from "lucide-react";
 import { Post, Profile } from "@/lib/types";
 import { supabase } from "@/lib/supabase/client";
@@ -137,14 +138,12 @@ export default function UserProfilePage({ params }: PageProps) {
                 <div className="relative z-10 flex flex-col sm:flex-row items-center gap-8">
                     <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full overflow-hidden bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-4xl font-black border-4 border-white dark:border-zinc-800 shadow-xl">
                         {profile.avatar_url ? (
-                            <img
+                            <Image
                                 src={profile.avatar_url}
                                 alt={profile.username}
-                                className="h-full w-full object-cover"
-                                onError={(e) => {
-                                    (e.target as HTMLImageElement).style.display = 'none';
-                                    (e.target as HTMLImageElement).parentElement!.innerText = profile.username?.[0]?.toUpperCase() || "U";
-                                }}
+                                fill
+                                sizes="(max-width: 768px) 100vw, 128px"
+                                className="object-cover"
                             />
                         ) : (
                             profile.username?.[0]?.toUpperCase() || "U"

@@ -12,7 +12,6 @@ import { visit } from "unist-util-visit";
 import { memo } from "react";
 
 const SyntaxHighlighter = dynamic(() => import("react-syntax-highlighter").then(mod => mod.Prism), { ssr: false });
-
 interface MarkdownRendererProps {
     content: string;
 }
