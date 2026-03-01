@@ -46,9 +46,16 @@ create table post_categories (
 alter table posts add column fts tsvector 
 generated always as (to_tsvector('spanish', title || ' ' || content)) stored;
 create index posts_fts_idx on posts using gin (fts);
-create index posts_created_at_idx on posts (created_at desc);
+
+-- Índices de Rendimiento (Optimizados para los Queries del Feed)
 create index posts_user_id_idx on posts (user_id);
-create index posts_hot_score_idx on posts (hot_score desc);
+create index posts_hot_score_idx on posts (hot_score desc); -- Mantenido por compatibilidad
+-- NUEVO: Índice compuesto para el Hot Feed (el más consultado en la home)
+create index idx_posts_hot_feed on posts (is_deleted, vote_score desc, created_at desc);
+-- NUEVO: Índice compuesto para el New Feed (cronológico interactivo)
+create index idx_posts_new_feed on posts (is_deleted, created_at desc);
+-- NUEVO: Índice para filtrado de feed por tipo (Questions, Discussions, tags)
+create index idx_posts_type on posts (post_type);
 
 -- Comments (with hierarchy)
 create table comments (

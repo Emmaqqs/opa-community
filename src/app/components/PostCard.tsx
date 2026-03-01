@@ -214,7 +214,7 @@ export default function PostCard({ post }: PostCardProps) {
                                 >
                                     <div className="relative flex-shrink-0 h-5 w-5 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-[8px] font-bold text-black dark:text-white">
                                         {post.profiles?.avatar_url ? (
-                                            <Image src={post.profiles.avatar_url} alt={post.profiles.username || "avatar"} fill className="object-cover" />
+                                            <Image src={post.profiles.avatar_url} alt={post.profiles.username || "avatar"} fill sizes="32px" className="object-cover" />
                                         ) : post.profiles?.username?.[0]?.toUpperCase() || "U"}
                                     </div>
                                     <span className="text-zinc-900 dark:text-zinc-300">{post.profiles?.username}</span>
