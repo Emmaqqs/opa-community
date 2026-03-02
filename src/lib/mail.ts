@@ -16,7 +16,7 @@ interface SendEmailParams {
 export async function sendEmail({ to, subject, html }: SendEmailParams) {
     try {
         const { data, error } = await resend.emails.send({
-            from: 'Opa App <demo@example.com>',
+            from: 'Opa App <hola@opa.codes>',
             to,
             subject,
             html,
@@ -199,61 +199,86 @@ function wrapHtml(title: string, content: string) {
 
 
 export function getCommentEmailHtml(postTitle: string, userWhoCommented: string, commentContent: string, postUrl: string) {
-    const content = \`
+    const content = `
         <h2>¡Nuevo comentario en tu post!</h2>
         <p>
-            <strong>\${userWhoCommented}</strong> ha comentado en tu publicación: 
-            <em>"\${postTitle}"</em>
+            <strong>${userWhoCommented}</strong> ha comentado en tu publicación: 
+            <em>"${postTitle}"</em>
         </p>
         <div class="styled-box">
-            <p style="margin: 0; color: inherit;">\${commentContent}</p>
+            <p style="margin: 0; color: inherit;">${commentContent}</p>
         </div>
-        <a href="\${postUrl}" class="button">Ver comentario completo</a>
-    \`;
+        <a href="${postUrl}" class="button">Ver comentario completo</a>
+    `;
     return wrapHtml('Nuevo comentario', content);
 }
 
 export function getMentionEmailHtml(actorName: string, postTitle: string, postUrl: string) {
-    const content = \`
+    const content = `
         <h2>Te han mencionado 🏷️</h2>
         <p>
-            <strong>\${actorName}</strong> te ha mencionado en la publicación: 
-            <em>"\${postTitle}"</em>
+            <strong>${actorName}</strong> te ha mencionado en la publicación: 
+            <em>"${postTitle}"</em>
         </p>
-        <a href="\${postUrl}" class="button">Ver mención</a>
-    \`;
+        <a href="${postUrl}" class="button">Ver mención</a>
+    `;
     return wrapHtml('Mención recibida', content);
 }
 
 export function getFollowEmailHtml(actorName: string, profileUrl: string) {
-    const content = \`
+    const content = `
         <h2>Tienes un nuevo seguidor 👋</h2>
         <p>
-            ¡Genial! <strong>\${actorName}</strong> ahora te sigue en Opa App. Tu red técnica está creciendo.
+            ¡Genial! <strong>${actorName}</strong> ahora te sigue en Opa App. Tu red técnica está creciendo.
         </p>
-        <a href="\${profileUrl}" class="button">Ver perfil de \${actorName}</a>
-    \`;
+        <a href="${profileUrl}" class="button">Ver perfil de ${actorName}</a>
+    `;
     return wrapHtml('Nuevo seguidor', content);
 }
 
 export function getAcceptedAnswerEmailHtml(postTitle: string, postUrl: string) {
-    const content = \`
+    const content = `
         <h2>¡Pregunta Resuelta! ✅</h2>
         <p>
-            La pregunta <em>"\${postTitle}"</em> en la que participaste ha sido marcada como resuelta con una mejor respuesta.
+            La pregunta <em>"${postTitle}"</em> en la que participaste ha sido marcada como resuelta con una mejor respuesta.
         </p>
-        <a href="\${postUrl}" class="button">Ver solución</a>
-    \`;
+        <a href="${postUrl}" class="button">Ver solución</a>
+    `;
     return wrapHtml('Pregunta Resuelta', content);
 }
 
 export function getNewPostEmailHtml(actorName: string, postTitle: string, postUrl: string) {
-    const content = \`
+    const content = `
         <h2>Nuevo post de alguien que sigues 🚀</h2>
         <p>
-            <strong>\${actorName}</strong> acaba de publicar algo nuevo: <em>"\${postTitle}"</em>.
+            <strong>${actorName}</strong> acaba de publicar algo nuevo: <em>"${postTitle}"</em>.
         </p>
-        <a href="\${postUrl}" class="button">Leer publicación</a>
-    \`;
+        <a href="${postUrl}" class="button">Leer publicación</a>
+    `;
     return wrapHtml('Nueva publicación', content);
+}
+
+export function getAnnouncementEmailHtml(actorName: string, title: string, contentBody: string, url: string, type: string) {
+    let icon = '📢';
+    if (type === 'jam') icon = '🎵';
+    if (type === 'event') icon = '📅';
+    if (type === 'warning') icon = '⚠️';
+
+    const content = `
+        <h2>${icon} ${title}</h2>
+        <p>
+            <strong>${actorName}</strong> ha fijado un nuevo anuncio en el tablón de Opa App.
+        </p>
+        ${contentBody ? `
+        <div class="styled-box">
+            <p style="margin: 0; color: inherit;">${contentBody}</p>
+        </div>` : ''}
+        ${url ? `
+        <a href="${url}" class="button">Ver Enlace del Anuncio</a>
+        ` : ''}
+        <p style="margin-top: 30px; font-size: 14px; text-align: center;">
+            <a href="{{ .SiteURL }}" style="color: #71717a; text-decoration: underline;">Ir al Tablón de Opa</a>
+        </p>
+    `;
+    return wrapHtml(`Nuevo Tablón: ${title}`, content);
 }
