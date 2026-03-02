@@ -16,7 +16,7 @@ interface SendEmailParams {
 export async function sendEmail({ to, subject, html }: SendEmailParams) {
     try {
         const { data, error } = await resend.emails.send({
-            from: 'OPA <demo@example.com>',
+            from: 'Opa App <demo@example.com>',
             to,
             subject,
             html,
@@ -34,81 +34,226 @@ export async function sendEmail({ to, subject, html }: SendEmailParams) {
     }
 }
 
-export function getCommentEmailHtml(postTitle: string, userWhoCommented: string, commentContent: string, postUrl: string) {
+function wrapHtml(title: string, content: string) {
     return `
-    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
-        <h2 style="color: #ffffff; font-size: 24px;">¡Nuevo comentario en tu post!</h2>
-        <p style="color: #a1a1aa; font-size: 16px;">
-            <strong>${userWhoCommented}</strong> ha comentado en tu publicación: 
-            <em style="color: #ffffff;">"${postTitle}"</em>
-        </p>
-        <div style="background-color: #121214; border: 1px solid #27272a; padding: 20px; border-radius: 12px; margin: 20px 0;">
-            <p style="color: #f4f4f5; margin: 0;">${commentContent}</p>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>${title}</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            supported-color-schemes: light dark;
+        }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background-color: #f4f4f5; 
+            margin: 0; 
+            padding: 0; 
+            -webkit-font-smoothing: antialiased;
+            color: #09090b; 
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f4f4f5;
+            padding-bottom: 40px;
+        }
+        .container { 
+            max-width: 600px; 
+            margin: 40px auto; 
+            background-color: #ffffff; 
+            border: 1px solid #e4e4e7; 
+            border-radius: 28px; 
+            overflow: hidden; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.05); 
+        }
+        .header { 
+            padding: 40px 0; 
+            text-align: center; 
+            background: linear-gradient(to bottom, #fafafa, #ffffff); 
+        }
+        .logo { 
+            display: inline-block;
+            width: 52px; 
+            height: 52px; 
+            border-radius: 14px; 
+            border: 1px solid #e4e4e7;
+            background-color: transparent;
+        }
+        .content { 
+            padding: 48px 40px; 
+            text-align: center; 
+        }
+        h2 { 
+            color: #09090b; 
+            font-size: 26px; 
+            font-weight: 800; 
+            letter-spacing: -0.03em; 
+            margin: 0 0 16px 0; 
+        }
+        p { 
+            color: #52525b; 
+            font-size: 16px; 
+            line-height: 1.6; 
+            margin: 0 0 32px 0; 
+        }
+        .button { 
+            display: inline-block; 
+            padding: 18px 36px; 
+            background-color: #09090b; 
+            color: #ffffff !important; 
+            text-decoration: none; 
+            border-radius: 16px; 
+            font-weight: 900; 
+            font-size: 14px; 
+            text-transform: uppercase; 
+            letter-spacing: 0.08em; 
+            margin: 20px 0;
+        }
+        .styled-box {
+            background-color: #f4f4f5; 
+            border: 1px solid #e4e4e7; 
+            padding: 20px; 
+            border-radius: 12px; 
+            margin: 20px 0;
+            text-align: left;
+        }
+        .footer { 
+            padding: 32px; 
+            text-align: center; 
+            border-top: 1px solid #e4e4e7; 
+            background-color: #fafafa;
+        }
+        .footer-text { 
+            color: #71717a; 
+            font-size: 12px; 
+            margin: 0;
+            line-height: 1.5;
+        }
+        .token-info {
+            margin-top: 15px;
+            color: #a1a1aa;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body, .wrapper { background-color: #09090b !important; }
+            .container {
+                background-color: #121214 !important;
+                border-color: #27272a !important;
+                box-shadow: 0 20px 50px rgba(0,0,0,0.5) !important;
+            }
+            .header { background: linear-gradient(to bottom, #18181b, #121214) !important; }
+            .logo {
+                border-color: #27272a !important;
+                background-color: #ffffff !important; 
+            }
+            h2 { color: #ffffff !important; }
+            p { color: #a1a1aa !important; }
+            .button {
+                background-color: #ffffff !important;
+                color: #09090b !important;
+            }
+            .styled-box {
+                background-color: #121214 !important;
+                border: 1px solid #27272a !important;
+            }
+            .footer {
+                background-color: #0f0f11 !important;
+                border-top-color: #27272a !important;
+            }
+            .footer-text { color: #52525b !important; }
+            .token-info { color: #3f3f46 !important; }
+            em { color: #ffffff !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <div class="container">
+            <div class="header">
+                <img src="https://opa.codes/opa-logo.png" alt="Opa App Logo" class="logo" width="52" height="52">
+            </div>
+            <div class="content">
+                ${content}
+            </div>
+            <div class="footer">
+                <p class="footer-text">
+                    Estás recibiendo este correo desde de <strong>Opa App</strong>.
+                </p>
+                <div class="token-info">OPA Engine v1.0</div>
+            </div>
         </div>
-        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
-            Ver comentario completo
-        </a>
-        <p style="color: #52525b; font-size: 12px; margin-top: 30px;">
-            Atentamente,<br>El equipo de OPA
-        </p>
     </div>
+</body>
+</html>
     `;
+}
+
+
+export function getCommentEmailHtml(postTitle: string, userWhoCommented: string, commentContent: string, postUrl: string) {
+    const content = \`
+        <h2>¡Nuevo comentario en tu post!</h2>
+        <p>
+            <strong>\${userWhoCommented}</strong> ha comentado en tu publicación: 
+            <em>"\${postTitle}"</em>
+        </p>
+        <div class="styled-box">
+            <p style="margin: 0; color: inherit;">\${commentContent}</p>
+        </div>
+        <a href="\${postUrl}" class="button">Ver comentario completo</a>
+    \`;
+    return wrapHtml('Nuevo comentario', content);
 }
 
 export function getMentionEmailHtml(actorName: string, postTitle: string, postUrl: string) {
-    return `
-    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
-        <h2 style="color: #ffffff; font-size: 24px;">Te han mencionado 🏷️</h2>
-        <p style="color: #a1a1aa; font-size: 16px;">
-            <strong>${actorName}</strong> te ha mencionado en la publicación: 
-            <em style="color: #ffffff;">"${postTitle}"</em>
+    const content = \`
+        <h2>Te han mencionado 🏷️</h2>
+        <p>
+            <strong>\${actorName}</strong> te ha mencionado en la publicación: 
+            <em>"\${postTitle}"</em>
         </p>
-        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
-            Ver mención
-        </a>
-    </div>
-    `;
+        <a href="\${postUrl}" class="button">Ver mención</a>
+    \`;
+    return wrapHtml('Mención recibida', content);
 }
 
 export function getFollowEmailHtml(actorName: string, profileUrl: string) {
-    return `
-    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
-        <h2 style="color: #ffffff; font-size: 24px;">Tienes un nuevo seguidor 👋</h2>
-        <p style="color: #a1a1aa; font-size: 16px;">
-            ¡Genial! <strong>${actorName}</strong> ahora te sigue en OPA. Tu red técnica está creciendo.
+    const content = \`
+        <h2>Tienes un nuevo seguidor 👋</h2>
+        <p>
+            ¡Genial! <strong>\${actorName}</strong> ahora te sigue en Opa App. Tu red técnica está creciendo.
         </p>
-        <a href="${profileUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
-            Ver perfil de ${actorName}
-        </a>
-    </div>
-    `;
+        <a href="\${profileUrl}" class="button">Ver perfil de \${actorName}</a>
+    \`;
+    return wrapHtml('Nuevo seguidor', content);
 }
 
 export function getAcceptedAnswerEmailHtml(postTitle: string, postUrl: string) {
-    return `
-    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
-        <h2 style="color: #ffffff; font-size: 24px;">¡Pregunta Resuelta! ✅</h2>
-        <p style="color: #a1a1aa; font-size: 16px;">
-            La pregunta <em style="color: #ffffff;">"${postTitle}"</em> en la que participaste ha sido marcada como resuelta con una mejor respuesta.
+    const content = \`
+        <h2>¡Pregunta Resuelta! ✅</h2>
+        <p>
+            La pregunta <em>"\${postTitle}"</em> en la que participaste ha sido marcada como resuelta con una mejor respuesta.
         </p>
-        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
-            Ver solución
-        </a>
-    </div>
-    `;
+        <a href="\${postUrl}" class="button">Ver solución</a>
+    \`;
+    return wrapHtml('Pregunta Resuelta', content);
 }
 
 export function getNewPostEmailHtml(actorName: string, postTitle: string, postUrl: string) {
-    return `
-    <div style="font-family: sans-serif; background-color: #09090b; color: #ffffff; padding: 40px; border-radius: 20px;">
-        <h2 style="color: #ffffff; font-size: 24px;">Nuevo post de alguien que sigues 🚀</h2>
-        <p style="color: #a1a1aa; font-size: 16px;">
-            <strong>${actorName}</strong> acaba de publicar algo nuevo: <em style="color: #ffffff;">"${postTitle}"</em>.
+    const content = \`
+        <h2>Nuevo post de alguien que sigues 🚀</h2>
+        <p>
+            <strong>\${actorName}</strong> acaba de publicar algo nuevo: <em>"\${postTitle}"</em>.
         </p>
-        <a href="${postUrl}" style="display: inline-block; background-color: #ffffff; color: #000000; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; margin-top: 10px;">
-            Leer publicación
-        </a>
-    </div>
-    `;
+        <a href="\${postUrl}" class="button">Leer publicación</a>
+    \`;
+    return wrapHtml('Nueva publicación', content);
 }
-
