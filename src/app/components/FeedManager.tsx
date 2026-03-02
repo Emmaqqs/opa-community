@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import PostCard from "./PostCard";
+import Announcements from "./Announcements";
 import { Post, Category } from "@/lib/types";
 import { LayoutList, Grid2X2, Flame, Clock, Users, MessageCircle, HelpCircle, FileText, Link as LinkIcon, Component } from "lucide-react";
 import { authService } from "@/lib/auth";
@@ -253,11 +254,11 @@ export default function FeedManager({ initialPosts, categories, categoryParam, t
                         </button>
                     </div>
                 </div>
-                <p className="text-zinc-500 dark:text-zinc-400 max-w-xl">
+                <p className="text-zinc-500 dark:text-zinc-400 max-w-xl mb-4">
                     Recursos técnicos y soluciones compartidas por el equipo.
                 </p>
 
-
+                <Announcements />
 
                 {/* Search and Sort Row */}
                 <div className="flex flex-col sm:flex-row gap-4 mt-2">
