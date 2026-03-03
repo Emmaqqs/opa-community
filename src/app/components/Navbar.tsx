@@ -141,7 +141,7 @@ export default function Navbar() {
     };
 
     return (
-        <nav className={`sticky top-0 z-50 w-full border-b border-zinc-200/50 bg-white/70 backdrop-blur-xl dark:bg-zinc-950/70 dark:border-zinc-800/50 transition-all duration-500 ease-in-out ${isZenMode ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`}>
+        <nav className={`sticky top-0 z-50 w-full border-b border-zinc-200/50 bg-white/70 backdrop-blur-xl dark:bg-zinc-950/70 dark:border-zinc-800/50 transition-all duration-500 ease-in-out pt-[env(safe-area-inset-top)] ${isZenMode ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`}>
             <div className="container-custom flex h-16 items-center justify-between">
                 <div className="flex flex-shrink-0 items-center gap-8">
                     <Link href="/" className="flex items-center gap-2 group">

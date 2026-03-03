@@ -41,7 +41,7 @@ export default function BottomNav() {
 
     return (
         <div className={`fixed bottom-0 left-0 right-0 z-40 transition-all duration-500 ease-in-out sm:bottom-8 sm:left-1/2 sm:-translate-x-1/2 sm:w-fit ${isZenMode ? "translate-y-32 opacity-0" : "translate-y-0 opacity-100"} ${shouldHideOnMobile ? "translate-y-32 sm:translate-y-0" : ""}`}>
-            <nav className="bg-white/80 dark:bg-zinc-950/90 backdrop-blur-2xl border-t sm:border border-zinc-200 dark:border-white/10 sm:rounded-[24px] px-2 sm:px-4 h-16 sm:h-14 flex items-center justify-around sm:justify-start sm:gap-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            <nav className="bg-white/80 dark:bg-zinc-950/90 backdrop-blur-2xl border-t sm:border border-zinc-200 dark:border-white/10 sm:rounded-[24px] px-2 sm:px-4 h-[calc(4rem+env(safe-area-inset-bottom))] sm:h-14 pb-[env(safe-area-inset-bottom)] sm:pb-0 flex items-center justify-around sm:justify-start sm:gap-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
                 {navItems.map((item) => {
                     const isActive = currentType === item.id;
                     return (
