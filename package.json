@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@capacitor/core": "^8.1.0",
     "@supabase/supabase-js": "^2.97.0",
     "@types/react-syntax-highlighter": "^15.5.13",
     "cloudinary": "^2.9.0",
@@ -28,6 +29,8 @@
     "unist-util-visit": "^5.1.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.1.0",
+    "@capacitor/cli": "^8.1.0",
     "@tailwindcss/postcss": "^4",
     "@types/lodash.debounce": "^4.0.9",
     "@types/node": "^20",
