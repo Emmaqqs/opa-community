@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import Navbar from "./components/Navbar";
@@ -12,6 +12,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://opa-five-ruddy.vercel.app'),
   title: "OPA - Publicaciones Privadas",
   description: "Plataforma de publicaciones técnicas para grupos privados",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#09090b",
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
