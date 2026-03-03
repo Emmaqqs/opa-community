@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { authService } from "@/lib/auth";
 
 /**
- * PushManager handles Push Notifications and Share Target intents.
+ * PushManager - Maneja Notificaciones y Compartir desde el sistema.
  */
 export default function PushManager() {
     const initialized = useRef(false);
@@ -16,58 +16,90 @@ export default function PushManager() {
         if (initialized.current) return;
 
         const isNative = Capacitor.isNativePlatform();
-
         if (isNative) {
             initialized.current = true;
-            console.log("PushManager Native Init...");
+            console.log("PushManager Native Ready...");
 
-            // --- 1. SHARE TARGET (IMMEDIATE) ---
-            // We load this immediately because intents can happen during app cold start
+            // --- 1. SISTEMA DE COMPARTIR (SHARE TARGET) ---
             import("@capgo/capacitor-share-target").then((mod: any) => {
                 const target = mod.ShareTarget || mod.CapacitorShareTarget;
                 if (target) {
-                    // Remove existing listeners to avoid duplicates on hot-reload
-                    target.removeAllListeners();
+                    const processShareData = (data: any) => {
+                        console.log("Processing Shared Content:", JSON.stringify(data));
+                        // Extraemos el texto/URL de TikTok u otras apps (texts[0], text o url)
+                        const finalContent = data?.text || data?.url || (data?.texts && data.texts[0]) || "";
 
-                    target.addListener("appShareTargetReceived", (data: any) => {
-                        console.log("Share Target Received:", data);
-                        const sharedText = data?.text || data?.url || "";
-                        if (sharedText) {
-                            // Redirect to create page with the shared intent info
-                            window.location.href = `/create?intentInfo=${encodeURIComponent(sharedText)}`;
+                        if (finalContent) {
+                            const redirectUrl = `/create?intentInfo=${encodeURIComponent(finalContent)}`;
+                            console.log("Redirecting to OPA Create Page:", redirectUrl);
+                            window.location.assign(redirectUrl);
                         }
+                    };
+
+                    // Escuchar eventos si la app ya está abierta
+                    target.removeAllListeners();
+                    target.addListener("appShareTargetReceived", (data: any) => {
+                        console.log("Share Event: appShareTargetReceived");
+                        processShareData(data);
                     });
 
-                    // Proactive check: Some platforms send the intent on cold start before the listener is ready
-                    target.getShareTarget().then((data: any) => {
-                        if (data && (data.text || data.url)) {
-                            const sharedText = data.text || data.url;
-                            window.location.href = `/create?intentInfo=${encodeURIComponent(sharedText)}`;
+                    // Escuchar nombre alternativo del evento detectado en Logcat
+                    target.addListener("shareReceived" as any, (data: any) => {
+                        console.log("Share Event: shareReceived");
+                        processShareData(data);
+                    });
+
+                    // --- RECUPERACIÓN DE ARRANQUE EN FRÍO (Cold Start) ---
+                    const checkColdStart = async () => {
+                        try {
+                            // Verificamos si la función existe antes de llamarla
+                            if (typeof target.getShareTarget === 'function') {
+                                const data = await target.getShareTarget();
+                                console.log("Checking for 'cold start' share data:", JSON.stringify(data));
+                                if (data && (data.text || data.url || data.texts)) {
+                                    processShareData(data);
+                                    return true;
+                                }
+                            } else {
+                                console.log("getShareTarget is not a function on this plugin instance");
+                            }
+                        } catch (e) {
+                            // Solo logeamos el error, no mostramos pantalla de error de Next.js
+                            console.log("Silent catch: share data check failed or empty.");
                         }
-                    }).catch((e: any) => console.log("No initial share data found."));
+                        return false;
+                    };
+
+                    // Reintento preventivo con tiempos ajustados
+                    [500, 1500, 3000].forEach(delay => {
+                        setTimeout(checkColdStart, delay);
+                    });
                 }
             });
 
-            // --- 2. PUSH NOTIFICATIONS (WITH SLIGHT DELAY FOR STABILITY) ---
+            // --- 2. NOTIFICACIONES PUSH ---
             const pushTimer = setTimeout(() => {
-                initializePushNotifications();
+                setupPush();
             }, 1000);
 
-            // --- 3. TOKEN SYNC INTERVAL (GUEST -> AUTH) ---
+            // --- 3. SINCRONIZACIÓN DE TOKEN (Auth) ---
             const syncInterval = setInterval(async () => {
-                const pendingToken = localStorage.getItem("pending_fcm_token");
-                if (pendingToken) {
-                    const user = await authService.getUser();
-                    if (user?.id) {
-                        const { error } = await supabase.from("user_devices").upsert({
-                            user_id: user.id,
-                            fcm_token: pendingToken,
-                            platform: Capacitor.getPlatform(),
-                            last_active_at: new Date().toISOString()
-                        }, { onConflict: 'fcm_token' });
-
-                        if (!error) localStorage.removeItem("pending_fcm_token");
+                try {
+                    const pending = localStorage.getItem("pending_fcm_token");
+                    if (pending) {
+                        const user = await authService.getUser();
+                        if (user?.id) {
+                            const { error } = await supabase.from("user_devices").upsert({
+                                user_id: user.id,
+                                fcm_token: pending,
+                                platform: Capacitor.getPlatform(),
+                                last_active_at: new Date().toISOString()
+                            }, { onConflict: 'fcm_token' });
+                            if (!error) localStorage.removeItem("pending_fcm_token");
+                        }
                     }
+                } catch (e) {
+                    console.error("Sync interval error:", e);
                 }
             }, 10000);
 
@@ -78,16 +110,17 @@ export default function PushManager() {
         }
     }, []);
 
-    const initializePushNotifications = async () => {
+    const setupPush = async () => {
         try {
-            let permStatus = await PushNotifications.checkPermissions();
-            if (permStatus.receive === "prompt" || (permStatus.receive as any) === "default") {
-                permStatus = await PushNotifications.requestPermissions();
+            let perm = await PushNotifications.checkPermissions();
+            if (perm.receive === "prompt" || (perm.receive as any) === "default") {
+                perm = await PushNotifications.requestPermissions();
             }
 
-            if (permStatus.receive === "granted") {
+            if (perm.receive === "granted") {
                 await PushNotifications.register();
-                await PushNotifications.removeAllListeners();
+                // No borramos listeners inmediatamente para no matar a los de Share Target si comparten el mismo bus
+                // await PushNotifications.removeAllListeners(); 
 
                 PushNotifications.addListener("registration", async (token) => {
                     const user = await authService.getUser();
@@ -103,17 +136,13 @@ export default function PushManager() {
                     }
                 });
 
-                PushNotifications.addListener("pushNotificationReceived", (notification) => {
-                    console.log("Push received:", notification);
-                });
-
-                PushNotifications.addListener("pushNotificationActionPerformed", (notification) => {
-                    const data = notification.notification.data;
-                    if (data && data.url) window.location.href = data.url;
+                PushNotifications.addListener("pushNotificationActionPerformed", (notif) => {
+                    const { data } = notif.notification;
+                    if (data?.url) window.location.assign(data.url);
                 });
             }
         } catch (e) {
-            console.error("Push Init Error:", e);
+            console.error("Push Error Init:", e);
         }
     };
 
