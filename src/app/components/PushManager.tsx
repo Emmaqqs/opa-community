@@ -1,127 +1,151 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/lib/supabase/client";
 import { authService } from "@/lib/auth";
-import toast from "react-hot-toast";
 
+/**
+ * PushManager handles the registration and synchronization of FCM tokens
+ * for native Android and iOS devices.
+ */
 export default function PushManager() {
+    const initialized = useRef(false);
+
     useEffect(() => {
-        console.log("PushManager Mounted. isNative:", Capacitor.isNativePlatform());
+        // Prevent double-initialization in Strict Mode
+        if (initialized.current) return;
 
-        if (Capacitor.isNativePlatform()) {
-            const setupWithRetry = async () => {
-                try {
-                    await setupPushNotifications();
-                } catch (e) {
-                    console.error("Initial push setup failed, retrying in 3s...", e);
-                    setTimeout(setupPushNotifications, 3000);
-                }
-            };
+        const isNative = Capacitor.isNativePlatform();
+        console.log("PushManager Init. Platform:", Capacitor.getPlatform(), "isNative:", isNative);
 
-            setTimeout(setupWithRetry, 2000);
+        if (isNative) {
+            initialized.current = true;
 
-            // Share Target Listener
-            import("@capgo/capacitor-share-target").then((mod: any) => {
-                const target = mod.ShareTarget || mod.CapacitorShareTarget;
-                if (target) {
-                    target.addListener("appShareTargetReceived", (data: any) => {
-                        const sharedText = data?.text || data?.url || "";
-                        if (sharedText) {
-                            window.location.href = `/create?intentInfo=${encodeURIComponent(sharedText)}`;
-                        }
-                    });
-                }
-            });
+            // Wait for native bridge stability
+            const timer = setTimeout(() => {
+                initializePush();
+                setupShareTarget();
+            }, 2000);
 
-            // Pending token sync interval
-            const tokenInterval = setInterval(async () => {
+            // Interval to sync token once user logs in (if they were guests initially)
+            const syncInterval = setInterval(async () => {
                 const pendingToken = localStorage.getItem("pending_fcm_token");
-                if (pendingToken) {
-                    const u = await authService.getUser();
-                    if (u?.id) {
-                        const { error } = await supabase.from("user_devices").upsert(
-                            {
-                                user_id: u.id,
-                                fcm_token: pendingToken,
-                                platform: Capacitor.getPlatform(),
-                                last_active_at: new Date().toISOString()
-                            },
-                            { onConflict: 'fcm_token' }
-                        );
-                        if (!error) {
-                            localStorage.removeItem("pending_fcm_token");
-                            clearInterval(tokenInterval);
-                        }
-                    }
-                } else {
-                    clearInterval(tokenInterval);
+                if (!pendingToken) {
+                    // No pending token, we can stop the interval if needed or keep it for future-proofing
+                    // For now, let's just skip if nothing to sync
+                    return;
                 }
-            }, 5000);
+
+                const user = await authService.getUser();
+                if (user?.id) {
+                    console.log("Syncing pending token for user:", user.id);
+                    const { error } = await supabase.from("user_devices").upsert(
+                        {
+                            user_id: user.id,
+                            fcm_token: pendingToken,
+                            platform: Capacitor.getPlatform(),
+                            last_active_at: new Date().toISOString()
+                        },
+                        { onConflict: 'fcm_token' }
+                    );
+
+                    if (!error) {
+                        console.log("Successfully synced pending token.");
+                        localStorage.removeItem("pending_fcm_token");
+                    } else {
+                        console.error("Failed to sync pending token:", error.message);
+                    }
+                }
+            }, 10000); // Check every 10s
+
+            return () => {
+                clearTimeout(timer);
+                clearInterval(syncInterval);
+            };
         }
     }, []);
 
-    const setupPushNotifications = async () => {
+    const initializePush = async () => {
         try {
-            console.log("Starting setupPushNotifications flow");
+            console.log("Requesting Push Permissions...");
+            let permStatus = await PushNotifications.checkPermissions();
 
-            const permStatus = await PushNotifications.checkPermissions();
-            console.log("Current status:", JSON.stringify(permStatus));
-
-            let finalStatus = permStatus.receive;
-
-            if (finalStatus === "prompt" || (finalStatus as any) === "default") {
-                const requestResult = await PushNotifications.requestPermissions();
-                finalStatus = requestResult.receive;
-                console.log("Status after request:", finalStatus);
+            if (permStatus.receive === "prompt" || (permStatus.receive as any) === "default") {
+                permStatus = await PushNotifications.requestPermissions();
             }
 
-            if (finalStatus !== "granted") {
+            if (permStatus.receive !== "granted") {
+                console.warn("Push permissions NOT granted:", permStatus.receive);
                 return;
             }
 
+            console.log("Push permissions GRANTED. Registering...");
             await PushNotifications.register();
 
-            // Listeners
-            PushNotifications.removeAllListeners();
+            // Clear previous listeners to avoid duplicates
+            await PushNotifications.removeAllListeners();
 
-            PushNotifications.addListener("registration", async (token) => {
+            // Handle successful registration
+            await PushNotifications.addListener("registration", async (token) => {
+                console.log("FCM Token registered:", token.value);
+
                 const user = await authService.getUser();
                 if (user?.id) {
-                    const { error } = await supabase
-                        .from("user_devices")
-                        .upsert({
+                    const { error } = await supabase.from("user_devices").upsert(
+                        {
                             user_id: user.id,
                             fcm_token: token.value,
                             platform: Capacitor.getPlatform(),
                             last_active_at: new Date().toISOString()
-                        }, { onConflict: 'fcm_token' });
-
-                    if (error) console.error("DB Error:", error.message);
+                        },
+                        { onConflict: 'fcm_token' }
+                    );
+                    if (error) console.error("Error saving token to DB:", error.message);
+                    else console.log("Token synchronized with database.");
                 } else {
+                    console.log("User not logged in. Saving token to localStorage for later sync.");
                     localStorage.setItem("pending_fcm_token", token.value);
                 }
             });
 
-            PushNotifications.addListener("registrationError", (error: any) => {
-                toast.error("FCM Error: " + error?.message);
+            // Handle registration errors
+            await PushNotifications.addListener("registrationError", (err) => {
+                console.error("FCM Registration Error:", err.error);
             });
 
-            PushNotifications.addListener("pushNotificationReceived", (notification) => {
-                console.log("Push received:", notification);
+            // Handle incoming notifications
+            await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+                console.log("Notification received in foreground:", notification);
             });
 
-            PushNotifications.addListener("pushNotificationActionPerformed", (notification) => {
+            // Handle action (tap) on notification
+            await PushNotifications.addListener("pushNotificationActionPerformed", (notification) => {
+                console.log("Notification action performed:", notification.actionId);
                 const data = notification.notification.data;
-                if (data && data.url) window.location.href = data.url;
+                if (data && data.url) {
+                    window.location.href = data.url;
+                }
             });
 
-        } catch (error) {
-            console.error("Setup error:", error);
-            toast.error("Error al configurar notificaciones.");
+        } catch (e) {
+            console.error("Error in initializePush:", e);
         }
+    };
+
+    const setupShareTarget = () => {
+        import("@capgo/capacitor-share-target").then((mod: any) => {
+            const target = mod.ShareTarget || mod.CapacitorShareTarget;
+            if (target) {
+                target.addListener("appShareTargetReceived", (data: any) => {
+                    const sharedText = data?.text || data?.url || "";
+                    if (sharedText) {
+                        window.location.href = `/create?intentInfo=${encodeURIComponent(sharedText)}`;
+                    }
+                });
+            }
+        }).catch(err => console.error("Error loading ShareTarget plugin:", err));
     };
 
     return null;
