@@ -8,6 +8,7 @@ import {
     getAcceptedAnswerEmailHtml,
     getNewPostEmailHtml
 } from "@/lib/mail";
+import { messaging } from "@/lib/firebase-admin";
 
 export async function POST(request: Request) {
     try {
@@ -85,11 +86,51 @@ export async function POST(request: Request) {
                 break;
             }
             default:
-                console.log("⚠️ Tipo de notificación no soportado para email:", notification.type);
+                console.log("⚠️ Tipo de notificación no soportado para email/push:", notification.type);
                 return NextResponse.json({ ok: true });
         }
 
-        // 4. Enviar el correo
+        // 4. Lógica de Push notifications (Firebase Cloud Messaging)
+        if (messaging) {
+            try {
+                // Buscamos los tokens del destinatario
+                const { data: devices, error: deviceError } = await supabaseAdmin
+                    .from('user_devices')
+                    .select('fcm_token')
+                    .eq('user_id', notification.user_id);
+
+                if (deviceError) throw deviceError;
+
+                const tokens = devices?.map(d => d.fcm_token).filter(Boolean);
+
+                if (tokens && tokens.length > 0) {
+                    console.log(`📱 Enviando Push [${notification.type}] a: ${notification.user_id} (${tokens.length} dispositivos)`);
+
+                    const pushPayload = {
+                        tokens: tokens,
+                        notification: {
+                            title: subject,
+                            body: "Toca para ver los detalles en OPA."
+                        },
+                        data: {
+                            type: notification.type,
+                            url: html ? html.match(/href="([^"]+)"/)?.[1] || `${siteUrl}` : `${siteUrl}`
+                        },
+                        android: { priority: "high" },
+                        apns: {
+                            payload: { aps: { "content-available": 1 } }
+                        }
+                    };
+
+                    await messaging.sendEachForMulticast(pushPayload as any);
+                }
+            } catch (pushErr) {
+                console.error("❌ Falló el envío de Push:", pushErr);
+                // No detenemos el flujo si el Push falla (el email sigue adelante)
+            }
+        }
+
+        // 5. Enviar el correo
         if (html) {
             console.log(`📧 Enviando email [${notification.type}] a: ${targetEmail}`);
             await sendEmail({ to: targetEmail, subject, html });
