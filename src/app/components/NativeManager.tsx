@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect } from "react";
+import { PushNotifications } from "@capacitor/push-notifications";
+import { Capacitor } from "@capacitor/core";
+import { supabase } from "@/lib/supabase/client";
+import { authService } from "@/lib/auth";
+
+export default function NativeManager() {
+    useEffect(() => {
+        // Only run on a native Android/iOS device
+        if (Capacitor.isNativePlatform()) {
+            setupPushNotifications();
+
+            // Share Target Listener (Android Intent ACTION_SEND)
+            import("@capgo/capacitor-share-target").then((mod: any) => {
+                const target = mod.ShareTarget || mod.CapacitorShareTarget;
+                if (target) {
+                    target.addListener("appShareTargetReceived", (data: any) => {
+                        const sharedText = data?.text || data?.url || "";
+                        if (sharedText) {
+                            window.location.href = `/create?intentInfo=${encodeURIComponent(sharedText)}`;
+                        }
+                    });
+                }
+            });
+        }
+    }, []);
+
+    const setupPushNotifications = async () => {
+        try {
+            // Check current permission state
+            let permStatus = await PushNotifications.checkPermissions();
+
+            if (permStatus.receive === "prompt") {
+                permStatus = await PushNotifications.requestPermissions();
+            }
+
+            if (permStatus.receive !== "granted") {
+                console.log("User denied push permission");
+                return;
+            }
+
+            // Register with Apple / Google to receive push via APNS/FCM
+            await PushNotifications.register();
+
+            // On success, we should be able to receive notifications
+            PushNotifications.addListener("registration", async (token) => {
+                console.log("Push registration success, token: " + token.value);
+
+                // Save token to Supabase devices table
+                const user = await authService.getUser();
+                if (user?.id) {
+                    await supabase
+                        .from("user_devices")
+                        .upsert(
+                            {
+                                user_id: user.id,
+                                fcm_token: token.value,
+                                platform: Capacitor.getPlatform(),
+                                last_active_at: new Date().toISOString()
+                            },
+                            { onConflict: 'fcm_token' } // Updates existing token if already there
+                        );
+                }
+            });
+
+            PushNotifications.addListener("registrationError", (error: any) => {
+                console.error("Error on registration: " + JSON.stringify(error));
+            });
+
+            PushNotifications.addListener("pushNotificationReceived", (notification) => {
+                console.log("Push received: " + JSON.stringify(notification));
+                // Here we could trigger a local layout Toast or refresh feed if we want
+            });
+
+            PushNotifications.addListener("pushNotificationActionPerformed", (notification) => {
+                console.log("Push action performed: " + JSON.stringify(notification));
+                // Deep link handling from Push tap
+                const data = notification.notification.data;
+                if (data && data.url) {
+                    window.location.href = data.url;
+                }
+            });
+
+        } catch (error) {
+            console.error("Error setting up push notifications:", error);
+        }
+    };
+
+    return null; // Logic-only component
+}

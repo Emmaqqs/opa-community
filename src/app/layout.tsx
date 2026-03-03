@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Navbar from "./components/Navbar";
 import BottomNav from "./components/BottomNav";
+import NativeManager from "./components/NativeManager";
 import { Toaster } from "react-hot-toast";
 import { Suspense } from "react";
 
@@ -32,6 +33,7 @@ export default function RootLayout({
         {/* Ambient Top Glow */}
         <div className="absolute top-[-20%] left-1/2 w-full max-w-4xl -translate-x-1/2 h-96 bg-zinc-200/50 dark:bg-white/5 blur-[120px] pointer-events-none -z-10" />
 
+        <NativeManager />
         <Toaster
           position="bottom-right"
           toastOptions={{

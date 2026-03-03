@@ -33,25 +33,66 @@ export default function CreatePostPage() {
     const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
 
     useEffect(() => {
-        async function fetchCategories() {
-            const res = await fetch("/api/categories");
-            const data = await res.json();
-            setCategories(data);
-        }
-        fetchCategories();
-
-        // Load draft if exists
+        // Load draft if exists (first, so Intent can append to it)
         const savedDraft = localStorage.getItem(DRAFT_KEY);
+        let draftParsed = null;
         if (savedDraft) {
             try {
-                const parsed = JSON.parse(savedDraft);
-                if (parsed.title) setTitle(parsed.title);
-                if (parsed.content) setContent(parsed.content);
-                if (parsed.selectedCategories) setSelectedCategories(parsed.selectedCategories);
+                draftParsed = JSON.parse(savedDraft);
+                if (draftParsed.title) setTitle(draftParsed.title);
+                if (draftParsed.content) setContent(draftParsed.content);
+                if (draftParsed.selectedCategories) setSelectedCategories(draftParsed.selectedCategories);
             } catch (err) {
                 console.error("Error parsing draft", err);
             }
         }
+
+        async function fetchCategories() {
+            const res = await fetch("/api/categories");
+            const data: Category[] = await res.json();
+            setCategories(data);
+
+            // --- NATIVE SHARE INTENT HANDLING ---
+            if (typeof window !== "undefined") {
+                const params = new URLSearchParams(window.location.search);
+                const intentInfo = params.get("intentInfo");
+
+                if (intentInfo) {
+                    setContent(prev => {
+                        if (prev && prev.includes(intentInfo)) return prev;
+                        return prev ? `${prev}\n\n${intentInfo}` : intentInfo;
+                    });
+
+                    setTitle(prev => prev || "Enlace Compartido");
+                    setPostType("resource");
+
+                    const lowerIntent = intentInfo.toLowerCase();
+                    const autoCategories: number[] = [];
+
+                    // Detect if it's a video
+                    const videoCat = data.find(c => c.name.toLowerCase() === "videos" || c.name.toLowerCase() === "video");
+                    if (videoCat && (lowerIntent.includes("tiktok") || lowerIntent.includes("youtube") || lowerIntent.includes("youtu.be") || lowerIntent.includes("reel"))) {
+                        autoCategories.push(videoCat.id);
+                    }
+
+                    if (lowerIntent.includes("tiktok")) {
+                        const capCat = data.find(c => c.name.toLowerCase() === "tiktok");
+                        if (capCat) autoCategories.push(capCat.id);
+                    } else if (lowerIntent.includes("youtube") || lowerIntent.includes("youtu.be")) {
+                        const ytCat = data.find(c => c.name.toLowerCase() === "youtube");
+                        if (ytCat) autoCategories.push(ytCat.id);
+                    } else if (lowerIntent.includes("reel") || lowerIntent.includes("instagram")) {
+                        const reelCat = data.find(c => c.name.toLowerCase() === "reels");
+                        if (reelCat) autoCategories.push(reelCat.id);
+                    }
+
+                    if (autoCategories.length > 0) {
+                        setSelectedCategories(prev => Array.from(new Set([...prev, ...autoCategories])));
+                    }
+                }
+            }
+        }
+        fetchCategories();
     }, []);
 
     // Auto-save mechanism (every 3 seconds of inactivity)
