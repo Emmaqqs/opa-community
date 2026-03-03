@@ -6,7 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/lib/supabase/client";
 import { authService } from "@/lib/auth";
 
-export default function NativeManager() {
+export default function PushManager() {
     useEffect(() => {
         // Only run on a native Android/iOS device
         if (Capacitor.isNativePlatform()) {
