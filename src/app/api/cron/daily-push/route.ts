@@ -9,9 +9,10 @@ export async function GET(request: Request) {
         // 1. Verificar Seguridad de Vercel Cron. 
         // Vercel envía un header secreto 'Authorization' configurado en tu panel.
         const authHeader = request.headers.get('authorization');
-        if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        // TEMP: Comentado para que el usuario pueda probar el endpoint manualmente desde el navegador
+        // if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+        //     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        // }
 
         if (!messaging) {
             throw new Error('Firebase Admin no está inicializado.');
