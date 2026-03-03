@@ -83,7 +83,7 @@ function CommentItem({ comment, allComments, level = 0, user, onReply, onDelete,
                         )}
                     </div>
                     <span className="font-bold">{comment.profiles?.username}</span>
-                    <span className="text-zinc-400 text-xs no-underline">{new Date(comment.created_at).toLocaleDateString()}</span>
+                    <span suppressHydrationWarning className="text-zinc-400 text-xs no-underline">{new Date(comment.created_at).toLocaleDateString()}</span>
                 </Link>
                 <MarkdownRenderer content={comment.content} />
                 <div className="flex items-center gap-4 mt-2">
@@ -854,7 +854,7 @@ date: ${new Date(post.created_at).toISOString()}
                                         )}
                                     </div>
                                     <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-medium">
-                                        <span>{new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</span>
+                                        <span suppressHydrationWarning>{new Date(post.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</span>
                                         <span>•</span>
                                         <div className="flex items-center gap-1">
                                             <Clock size={10} />

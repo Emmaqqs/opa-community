@@ -220,7 +220,7 @@ export default function PostCard({ post }: PostCardProps) {
                                     <span className="text-zinc-900 dark:text-zinc-300">{post.profiles?.username}</span>
                                 </button>
                                 <span>·</span>
-                                <span>{getRelativeTime(post.created_at)}</span>
+                                <span suppressHydrationWarning>{getRelativeTime(post.created_at)}</span>
                                 <span>·</span>
                                 <div className="flex items-center gap-1">
                                     <Clock size={10} />

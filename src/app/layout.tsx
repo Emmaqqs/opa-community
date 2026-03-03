@@ -28,8 +28,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className="dark">
-      <body className={`${inter.className} min-h-screen bg-gradient-to-br from-white via-zinc-50 to-zinc-100 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-zinc-100 selection:bg-zinc-200 dark:selection:bg-white/20 selection:text-black dark:selection:text-white relative overflow-x-hidden`}>
+    <html lang="es" className="dark" suppressHydrationWarning>
+      <body suppressHydrationWarning className={`${inter.className} min-h-screen bg-gradient-to-br from-white via-zinc-50 to-zinc-100 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 text-zinc-900 dark:text-zinc-100 selection:bg-zinc-200 dark:selection:bg-white/20 selection:text-black dark:selection:text-white relative overflow-x-hidden`}>
         {/* Ambient Top Glow */}
         <div className="absolute top-[-20%] left-1/2 w-full max-w-4xl -translate-x-1/2 h-96 bg-zinc-200/50 dark:bg-white/5 blur-[120px] pointer-events-none -z-10" />
 

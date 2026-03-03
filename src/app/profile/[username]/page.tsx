@@ -156,7 +156,7 @@ export default function UserProfilePage({ params }: PageProps) {
 
                             <div className="flex items-center gap-2 text-zinc-500 mt-2">
                                 <Calendar size={14} />
-                                <span className="text-sm">Se unió el {new Date(profile.created_at).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
+                                <span suppressHydrationWarning className="text-sm">Se unió el {new Date(profile.created_at).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
                             </div>
                         </div>
 

@@ -31,6 +31,32 @@ export default function PushManager() {
                     });
                 }
             });
+
+            // Reintentar guardado en caso de Login tardío
+            const tokenInterval = setInterval(async () => {
+                const pendingToken = localStorage.getItem("pending_fcm_token");
+                if (pendingToken) {
+                    const u = await authService.getUser();
+                    if (u?.id) {
+                        const { error } = await supabase.from("user_devices").upsert(
+                            {
+                                user_id: u.id,
+                                fcm_token: pendingToken,
+                                platform: Capacitor.getPlatform(),
+                                last_active_at: new Date().toISOString()
+                            },
+                            { onConflict: 'fcm_token' }
+                        );
+                        if (!error) {
+                            localStorage.removeItem("pending_fcm_token");
+                            toast.success("📱 Push Token guardado post-login");
+                            clearInterval(tokenInterval);
+                        }
+                    }
+                } else {
+                    clearInterval(tokenInterval);
+                }
+            }, 5000); // Check every 5s while mounted
         }
     }, []);
 
@@ -67,9 +93,16 @@ export default function PushManager() {
                                 platform: Capacitor.getPlatform(),
                                 last_active_at: new Date().toISOString()
                             },
-                            { onConflict: 'fcm_token' } // Updates existing token if already there
+                            { onConflict: 'fcm_token' }
                         );
-                    if (error) toast.error("DB Guardado Falló: " + error.message);
+                    if (error) {
+                        console.error("DB Guardado Falló: " + error.message);
+                    } else {
+                        console.log("📱 Push Token Sincronizado");
+                    }
+                } else {
+                    console.log("🚨 Guest Mode: Token guardado localmente para login futuro.");
+                    localStorage.setItem("pending_fcm_token", token.value);
                 }
             });
 

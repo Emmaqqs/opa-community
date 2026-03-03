@@ -13,7 +13,7 @@
     "@capacitor/core": "^8.1.0",
     "@capacitor/push-notifications": "^8.0.1",
     "@capgo/capacitor-share-target": "^8.0.20",
-    "@supabase/supabase-js": "^2.97.0",
+    "@supabase/supabase-js": "^2.98.0",
     "@types/react-syntax-highlighter": "^15.5.13",
     "cloudinary": "^2.9.0",
     "firebase-admin": "^13.7.0",
