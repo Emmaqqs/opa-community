@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Music, Plus, ExternalLink, X, Check, Megaphone, Calendar, AlertTriangle } from "lucide-react";
+import { Music, Plus, ExternalLink, X, Check, Megaphone, Calendar, AlertTriangle, Pencil, Trash2 } from "lucide-react";
 import { authService } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 
@@ -24,11 +24,24 @@ export default function Announcements() {
     const [jamUrl, setJamUrl] = useState("");
     const [jamNotify, setJamNotify] = useState(false);
 
+    // Editing state
+    const [editingId, setEditingId] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
         authService.getUser().then(setCurrentUser);
         fetchAnnouncements();
+
+        // AUTO-DETECT JAM URL FROM PARAM
+        const params = new URLSearchParams(window.location.search);
+        const jamUrlParam = params.get("jamUrl");
+        if (jamUrlParam) {
+            setJamUrl(decodeURIComponent(jamUrlParam));
+            setIsEditingJam(true);
+            // Clean URL and scroll
+            window.history.replaceState({}, "", window.location.pathname);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
     }, []);
 
     const fetchAnnouncements = async () => {
@@ -104,29 +117,89 @@ export default function Announcements() {
             }
 
             const { data: { session } } = await supabase.auth.getSession();
-            const res = await fetch("/api/announcements", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(session?.access_token ? { "Authorization": `Bearer ${session.access_token}` } : {})
-                },
-                body: JSON.stringify(payload)
-            });
-            const newNotice = await res.json();
-            if (!newNotice.error) {
-                setAnnouncements([newNotice, ...announcements]);
-                setIsEditingNotice(false);
-                setFormTitle("");
-                setFormContent("");
-                setFormUrl("");
-                setFormExpiresAt("");
-                setNoticeNotify(false);
+            const token = session?.access_token;
+
+            if (editingId) {
+                // UPDATE logic
+                const res = await fetch(`/api/announcements/${editingId}`, {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(token ? { "Authorization": `Bearer ${token}` } : {})
+                    },
+                    body: JSON.stringify({
+                        id: editingId,
+                        ...payload
+                    })
+                });
+                const updatedNotice = await res.json();
+                if (!updatedNotice.error) {
+                    setAnnouncements(prev => prev.map(a => a.id === editingId ? updatedNotice : a));
+                    resetForm();
+                }
+            } else {
+                // CREATE logic
+                const res = await fetch("/api/announcements", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(token ? { "Authorization": `Bearer ${token}` } : {})
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const newNotice = await res.json();
+                if (!newNotice.error) {
+                    setAnnouncements([newNotice, ...announcements]);
+                    resetForm();
+                }
             }
         } catch (error) {
-            console.error("Error creating announcement:", error);
+            console.error("Error saving announcement:", error);
         } finally {
             setSubmitting(false);
         }
+    };
+
+    const resetForm = () => {
+        setIsEditingNotice(false);
+        setEditingId(null);
+        setFormTitle("");
+        setFormContent("");
+        setFormUrl("");
+        setFormExpiresAt("");
+        setFormType("info");
+        setNoticeNotify(false);
+    };
+
+    const handleDelete = async (id: string) => {
+        if (!confirm("¿Estás seguro de que quieres eliminar este anuncio?")) return;
+
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            const token = session?.access_token;
+            const res = await fetch(`/api/announcements/${id}?id=${id}`, {
+                method: "DELETE",
+                headers: {
+                    ...(token ? { "Authorization": `Bearer ${token}` } : {})
+                }
+            });
+
+            if (res.ok) {
+                setAnnouncements(prev => prev.filter(a => a.id !== id));
+            }
+        } catch (error) {
+            console.error("Error deleting announcement:", error);
+        }
+    };
+
+    const startEdit = (ann: any) => {
+        setEditingId(ann.id);
+        setFormTitle(ann.title);
+        setFormContent(ann.content || "");
+        setFormUrl(ann.url || "");
+        setFormType(ann.type);
+        setFormExpiresAt(ann.expires_at ? new Date(ann.expires_at).toISOString().slice(0, 16) : "");
+        setIsEditingNotice(true);
     };
 
     const getTypeConfig = (type: string) => {
@@ -303,8 +376,8 @@ export default function Announcements() {
                 <div className="w-full bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-sm p-5 animate-in fade-in zoom-in-95 duration-200">
                     <form onSubmit={handleCreateNotice} className="flex flex-col gap-4">
                         <div className="flex items-center justify-between">
-                            <h4 className="font-bold text-sm">Nuevo Anuncio Comunitario</h4>
-                            <button type="button" onClick={() => setIsEditingNotice(false)} className="text-zinc-400 hover:text-zinc-600"><X size={18} /></button>
+                            <h4 className="font-bold text-sm">{editingId ? "Editar Anuncio" : "Nuevo Anuncio Comunitario"}</h4>
+                            <button type="button" onClick={resetForm} className="text-zinc-400 hover:text-zinc-600"><X size={18} /></button>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -394,49 +467,89 @@ export default function Announcements() {
                     return (
                         <div
                             key={ann.id}
-                            className={`group w-full relative flex flex-col sm:flex-row items-start sm:items-center justify-between ${config.bg} border ${config.border} rounded-3xl p-4 sm:px-5 transition-all hover:bg-opacity-80 overflow-hidden gap-4`}
+                            className={`group w-full relative ${config.bg} border ${config.border} rounded-3xl p-5 transition-all hover:bg-opacity-80 overflow-hidden`}
                         >
-                            <div className="flex items-start sm:items-center gap-4 relative z-10 w-full">
-                                <div className={`p-3 shadow-sm rounded-2xl shrink-0 ${config.iconBg}`}>
-                                    {config.icon}
-                                </div>
+                            <div className="flex flex-col sm:flex-row gap-4 relative z-10">
+                                <div className="flex items-start gap-4 flex-1 min-w-0">
+                                    <div className={`p-3 shadow-sm rounded-2xl shrink-0 ${config.iconBg}`}>
+                                        {config.icon}
+                                    </div>
 
-                                <div className="flex-1 min-w-0">
-                                    <h3 className={`text-base font-bold ${config.text} truncate`}>
-                                        {ann.title}
-                                    </h3>
-                                    {ann.content && (
-                                        <p className="text-sm mt-0.5 text-zinc-600 dark:text-zinc-300">
-                                            {ann.content}
-                                        </p>
-                                    )}
-                                    <div className="text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-1.5 mt-2">
-                                        <span>Por</span>
-                                        {ann.profiles?.avatar_url ? (
-                                            <img src={ann.profiles.avatar_url} alt="avatar" className="w-4 h-4 rounded-full" />
-                                        ) : (
-                                            <div className="w-4 h-4 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+                                    <div className="flex-1 min-w-0 pt-1">
+                                        <h3 className={`text-base sm:text-lg font-bold ${config.text} leading-tight`}>
+                                            {ann.title}
+                                        </h3>
+                                        {ann.content && (
+                                            <p className="text-sm mt-1 text-zinc-600 dark:text-zinc-300 line-clamp-3 sm:line-clamp-none">
+                                                {ann.content}
+                                            </p>
                                         )}
-                                        <span className="font-semibold text-zinc-700 dark:text-zinc-300 mr-2">{ann.profiles?.username || "Alguien"}</span>
-                                        {ann.expires_at && (
-                                            <span suppressHydrationWarning className="opacity-80">
-                                                • Expira: {new Date(ann.expires_at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                                            </span>
-                                        )}
+                                        <div className="text-xs text-zinc-500 dark:text-zinc-400 flex flex-wrap items-center gap-2 mt-3">
+                                            <div className="flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800/50 px-2 py-1 rounded-lg">
+                                                {ann.profiles?.avatar_url ? (
+                                                    <img src={ann.profiles.avatar_url} alt="avatar" className="w-4 h-4 rounded-full" />
+                                                ) : (
+                                                    <div className="w-4 h-4 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+                                                )}
+                                                <span className="font-semibold text-zinc-700 dark:text-zinc-300">{ann.profiles?.username || "Alguien"}</span>
+                                            </div>
+                                            {ann.expires_at && (
+                                                <div suppressHydrationWarning className="flex items-center gap-1 opacity-80 bg-zinc-100 dark:bg-zinc-800/50 px-2 py-1 rounded-lg">
+                                                    <Calendar size={12} />
+                                                    <span>{new Date(ann.expires_at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 
                                 {ann.url && (
-                                    <div className="flex items-center gap-2 relative z-10 shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
+                                    <div className="shrink-0 pt-2 sm:pt-0 sm:self-center flex flex-col sm:flex-row gap-2">
+                                        {currentUser?.id === ann.user_id && (
+                                            <div className="flex gap-2">
+                                                <button
+                                                    onClick={() => startEdit(ann)}
+                                                    className="p-3 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-2xl hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-all active:scale-95 border border-zinc-200 dark:border-zinc-700"
+                                                    title="Editar"
+                                                >
+                                                    <Pencil size={18} />
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDelete(ann.id)}
+                                                    className="p-3 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-all active:scale-95 border border-rose-100 dark:border-rose-900/30"
+                                                    title="Eliminar"
+                                                >
+                                                    <Trash2 size={18} />
+                                                </button>
+                                            </div>
+                                        )}
                                         <a
                                             href={ann.url}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className={`flex w-full items-center justify-center gap-2 px-5 py-2.5 ${config.btn} font-bold text-sm rounded-xl shadow-sm transition-all hover:scale-105 active:scale-95`}
+                                            className={`flex items-center justify-center gap-2 px-6 py-3 ${config.btn} font-bold text-sm rounded-2xl shadow-sm transition-all hover:scale-[1.02] active:scale-95 w-full sm:w-auto`}
                                         >
                                             <span>Ver Enlace</span>
                                             <ExternalLink size={16} />
                                         </a>
+                                    </div>
+                                )}
+                                {!ann.url && currentUser?.id === ann.user_id && (
+                                    <div className="shrink-0 pt-4 sm:pt-0 sm:self-center flex gap-3 justify-end">
+                                        <button
+                                            onClick={() => startEdit(ann)}
+                                            className="p-3 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-2xl hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-all active:scale-95 border border-zinc-200 dark:border-zinc-700"
+                                            title="Editar"
+                                        >
+                                            <Pencil size={18} />
+                                        </button>
+                                        <button
+                                            onClick={() => handleDelete(ann.id)}
+                                            className="p-3 bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 rounded-2xl hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-all active:scale-95 border border-rose-100 dark:border-rose-900/30"
+                                            title="Eliminar"
+                                        >
+                                            <Trash2 size={18} />
+                                        </button>
                                     </div>
                                 )}
                             </div>

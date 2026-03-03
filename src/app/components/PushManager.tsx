@@ -30,6 +30,13 @@ export default function PushManager() {
                         const finalContent = data?.text || data?.url || (data?.texts && data.texts[0]) || "";
 
                         if (finalContent) {
+                            // SI ES UN LINK DE SPOTIFY JAM, REDIRIGIMOS AL HOME CON EL PARÁMETRO
+                            if (finalContent.includes("spotify.com") && finalContent.includes("/jam/")) {
+                                console.log("Spotify Jam detected, redirecting to Home with Jam URL");
+                                window.location.assign(`/?jamUrl=${encodeURIComponent(finalContent)}`);
+                                return;
+                            }
+
                             const redirectUrl = `/create?intentInfo=${encodeURIComponent(finalContent)}`;
                             console.log("Redirecting to OPA Create Page:", redirectUrl);
                             window.location.assign(redirectUrl);
