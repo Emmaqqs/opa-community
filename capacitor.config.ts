@@ -6,8 +6,12 @@ const config: CapacitorConfig = {
   webDir: 'public',
   server: {
     url: 'https://opa-five-ruddy.vercel.app',
-    cleartext: true
-  }
+  },
+  plugins: {
+    PushNotifications: {
+      presentationOptions: ["badge", "sound", "alert"],
+    },
+  },
 };
 
 export default config;
