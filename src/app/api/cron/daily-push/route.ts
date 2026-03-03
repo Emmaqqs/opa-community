@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase/client';
+import { createClient } from '@supabase/supabase-js';
 import { messaging } from '@/lib/firebase-admin';
 
 // Vercel recomienda mantener las crons rápidas, para un millón de usuarios 
@@ -9,17 +9,21 @@ export async function GET(request: Request) {
         // 1. Verificar Seguridad de Vercel Cron. 
         // Vercel envía un header secreto 'Authorization' configurado en tu panel.
         const authHeader = request.headers.get('authorization');
-        // TEMP: Comentado para que el usuario pueda probar el endpoint manualmente desde el navegador
-        // if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-        //     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        // }
+        if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
 
         if (!messaging) {
             throw new Error('Firebase Admin no está inicializado.');
         }
 
         // 2. Extraer todos los FCM Tokens activos de la base de datos Supabase
-        const { data: devices, error } = await supabase
+        // USAMOS EL SERVICE ROLE KEY AQUÍ PARA SALTARNOS EL RLS ("Row Level Security") de la tabla
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+        const supabaseServiceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+        const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRole);
+
+        const { data: devices, error } = await supabaseAdmin
             .from('user_devices')
             .select('fcm_token');
 
@@ -32,10 +36,14 @@ export async function GET(request: Request) {
         const tokens = devices.map(d => d.fcm_token).filter(Boolean);
 
         // 3. Crear el mensaje de datos (Silencioso en Capacitor)
-        // Cuando FCM recibe un mensaje solo con "data" y sin llave "notification", no muestra un popup visual,
-        // pero despierta el proceso en 'pushNotificationReceived'.
+        // Cuando FCM recibe un mensaje solo con "data" y sin llave "notification", no muestra un popup visual.
+        // Ahora agregaremos la llave `notification` para obligar a Android/iOS a dibujar el cartel:
         const payload = {
             tokens: tokens,
+            notification: {
+                title: "📢 Novedades en OPA",
+                body: "Descubre el contenido técnico y posts recién salidos del horno."
+            },
             data: {
                 action: 'SYNC_BACKGROUND_DATA',
                 trigger_time: new Date().toISOString()
@@ -72,7 +80,7 @@ export async function GET(request: Request) {
 
         // 5. Borrado de limpieza proactivo
         if (failedTokens.length > 0) {
-            await supabase.from('user_devices').delete().in('fcm_token', failedTokens);
+            await supabaseAdmin.from('user_devices').delete().in('fcm_token', failedTokens);
         }
 
         return NextResponse.json({

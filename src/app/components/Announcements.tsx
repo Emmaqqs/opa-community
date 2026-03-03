@@ -419,7 +419,7 @@ export default function Announcements() {
                                         )}
                                         <span className="font-semibold text-zinc-700 dark:text-zinc-300 mr-2">{ann.profiles?.username || "Alguien"}</span>
                                         {ann.expires_at && (
-                                            <span className="opacity-80">
+                                            <span suppressHydrationWarning className="opacity-80">
                                                 • Expira: {new Date(ann.expires_at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                                             </span>
                                         )}

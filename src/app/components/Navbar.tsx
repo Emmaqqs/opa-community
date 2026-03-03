@@ -311,7 +311,7 @@ export default function Navbar() {
                                                                     {n.type === 'mention' && <span className="text-blue-500 font-bold">@</span>}
                                                                     {n.type === 'new_post' && <span className="text-emerald-500 font-bold">📝</span>}
                                                                     {n.type === 'follow' && <span className="text-purple-500 font-bold">👥</span>}
-                                                                    {new Date(n.created_at).toLocaleDateString()}
+                                                                    <span suppressHydrationWarning>{new Date(n.created_at).toLocaleDateString()}</span>
                                                                 </span>
                                                             </div>
                                                         </Link>
