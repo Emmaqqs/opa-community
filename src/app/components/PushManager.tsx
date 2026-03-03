@@ -11,15 +11,19 @@ export default function PushManager() {
     useEffect(() => {
         console.log("PushManager Mounted. isNative:", Capacitor.isNativePlatform());
 
-        // Only run on a native Android/iOS device
         if (Capacitor.isNativePlatform()) {
-            console.log("Setting up Native Listeners...");
-            // Usamos un ligero retraso
-            setTimeout(() => {
-                setupPushNotifications();
-            }, 500);
+            const setupWithRetry = async () => {
+                try {
+                    await setupPushNotifications();
+                } catch (e) {
+                    console.error("Initial push setup failed, retrying in 3s...", e);
+                    setTimeout(setupPushNotifications, 3000);
+                }
+            };
 
-            // Share Target Listener (Android Intent ACTION_SEND)
+            setTimeout(setupWithRetry, 2000);
+
+            // Share Target Listener
             import("@capgo/capacitor-share-target").then((mod: any) => {
                 const target = mod.ShareTarget || mod.CapacitorShareTarget;
                 if (target) {
@@ -32,7 +36,7 @@ export default function PushManager() {
                 }
             });
 
-            // Reintentar guardado en caso de Login tardío
+            // Pending token sync interval
             const tokenInterval = setInterval(async () => {
                 const pendingToken = localStorage.getItem("pending_fcm_token");
                 if (pendingToken) {
@@ -49,85 +53,76 @@ export default function PushManager() {
                         );
                         if (!error) {
                             localStorage.removeItem("pending_fcm_token");
-                            toast.success("📱 Push Token guardado post-login");
                             clearInterval(tokenInterval);
                         }
                     }
                 } else {
                     clearInterval(tokenInterval);
                 }
-            }, 5000); // Check every 5s while mounted
+            }, 5000);
         }
     }, []);
 
     const setupPushNotifications = async () => {
         try {
-            // Check current permission state
-            let permStatus = await PushNotifications.checkPermissions();
+            console.log("Starting setupPushNotifications flow");
 
-            if (permStatus.receive === "prompt") {
-                permStatus = await PushNotifications.requestPermissions();
+            const permStatus = await PushNotifications.checkPermissions();
+            console.log("Current status:", JSON.stringify(permStatus));
+
+            let finalStatus = permStatus.receive;
+
+            if (finalStatus === "prompt" || (finalStatus as any) === "default") {
+                const requestResult = await PushNotifications.requestPermissions();
+                finalStatus = requestResult.receive;
+                console.log("Status after request:", finalStatus);
             }
 
-            if (permStatus.receive !== "granted") {
-                toast.error("Push Permiso denegado por dispositivo.");
+            if (finalStatus !== "granted") {
                 return;
             }
 
-            // Register with Apple / Google to receive push via APNS/FCM
             await PushNotifications.register();
 
-            // On success, we should be able to receive notifications
-            PushNotifications.addListener("registration", async (token) => {
-                toast.success("Push Token Creado. Guardando...");
+            // Listeners
+            PushNotifications.removeAllListeners();
 
-                // Save token to Supabase devices table
+            PushNotifications.addListener("registration", async (token) => {
                 const user = await authService.getUser();
                 if (user?.id) {
                     const { error } = await supabase
                         .from("user_devices")
-                        .upsert(
-                            {
-                                user_id: user.id,
-                                fcm_token: token.value,
-                                platform: Capacitor.getPlatform(),
-                                last_active_at: new Date().toISOString()
-                            },
-                            { onConflict: 'fcm_token' }
-                        );
-                    if (error) {
-                        console.error("DB Guardado Falló: " + error.message);
-                    } else {
-                        console.log("📱 Push Token Sincronizado");
-                    }
+                        .upsert({
+                            user_id: user.id,
+                            fcm_token: token.value,
+                            platform: Capacitor.getPlatform(),
+                            last_active_at: new Date().toISOString()
+                        }, { onConflict: 'fcm_token' });
+
+                    if (error) console.error("DB Error:", error.message);
                 } else {
-                    console.log("🚨 Guest Mode: Token guardado localmente para login futuro.");
                     localStorage.setItem("pending_fcm_token", token.value);
                 }
             });
 
             PushNotifications.addListener("registrationError", (error: any) => {
-                toast.error("Push FCM Falló: " + error?.message?.substring(0, 30));
+                toast.error("FCM Error: " + error?.message);
             });
 
             PushNotifications.addListener("pushNotificationReceived", (notification) => {
-                console.log("Push received: " + JSON.stringify(notification));
-                // Here we could trigger a local layout Toast or refresh feed if we want
+                console.log("Push received:", notification);
             });
 
             PushNotifications.addListener("pushNotificationActionPerformed", (notification) => {
-                console.log("Push action performed: " + JSON.stringify(notification));
-                // Deep link handling from Push tap
                 const data = notification.notification.data;
-                if (data && data.url) {
-                    window.location.href = data.url;
-                }
+                if (data && data.url) window.location.href = data.url;
             });
 
         } catch (error) {
-            console.error("Error setting up push notifications:", error);
+            console.error("Setup error:", error);
+            toast.error("Error al configurar notificaciones.");
         }
     };
 
-    return null; // Logic-only component
+    return null;
 }
