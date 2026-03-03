@@ -5,12 +5,19 @@ import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/lib/supabase/client";
 import { authService } from "@/lib/auth";
+import toast from "react-hot-toast";
 
-export default function NativeManager() {
+export default function PushManager() {
     useEffect(() => {
+        console.log("PushManager Mounted. isNative:", Capacitor.isNativePlatform());
+
         // Only run on a native Android/iOS device
         if (Capacitor.isNativePlatform()) {
-            setupPushNotifications();
+            console.log("Setting up Native Listeners...");
+            // Usamos un ligero retraso
+            setTimeout(() => {
+                setupPushNotifications();
+            }, 500);
 
             // Share Target Listener (Android Intent ACTION_SEND)
             import("@capgo/capacitor-share-target").then((mod: any) => {
@@ -37,7 +44,7 @@ export default function NativeManager() {
             }
 
             if (permStatus.receive !== "granted") {
-                console.log("User denied push permission");
+                toast.error("Push Permiso denegado por dispositivo.");
                 return;
             }
 
@@ -46,12 +53,12 @@ export default function NativeManager() {
 
             // On success, we should be able to receive notifications
             PushNotifications.addListener("registration", async (token) => {
-                console.log("Push registration success, token: " + token.value);
+                toast.success("Push Token Creado. Guardando...");
 
                 // Save token to Supabase devices table
                 const user = await authService.getUser();
                 if (user?.id) {
-                    await supabase
+                    const { error } = await supabase
                         .from("user_devices")
                         .upsert(
                             {
@@ -62,11 +69,12 @@ export default function NativeManager() {
                             },
                             { onConflict: 'fcm_token' } // Updates existing token if already there
                         );
+                    if (error) toast.error("DB Guardado Falló: " + error.message);
                 }
             });
 
             PushNotifications.addListener("registrationError", (error: any) => {
-                console.error("Error on registration: " + JSON.stringify(error));
+                toast.error("Push FCM Falló: " + error?.message?.substring(0, 30));
             });
 
             PushNotifications.addListener("pushNotificationReceived", (notification) => {
