@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'OPA',
   webDir: 'public',
   server: {
-    url: 'http://127.0.0.1:3000/',
+    url: 'opa-five-ruddy.vercel.app',
     cleartext: true
   },
   plugins: {
