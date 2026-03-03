@@ -136,7 +136,7 @@ export default function UserProfilePage({ params }: PageProps) {
             {/* Profile Header */}
             <section className="relative overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30 p-8 sm:p-12">
                 <div className="relative z-10 flex flex-col sm:flex-row items-center gap-8">
-                    <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full overflow-hidden bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-4xl font-black border-4 border-white dark:border-zinc-800 shadow-xl">
+                    <div className="relative h-24 w-24 sm:h-32 sm:w-32 rounded-full overflow-hidden bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center text-4xl font-black border-4 border-white dark:border-zinc-800 shadow-xl">
                         {profile.avatar_url ? (
                             <Image
                                 src={profile.avatar_url}
