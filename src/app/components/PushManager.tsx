@@ -30,14 +30,39 @@ export default function PushManager() {
                         const finalContent = data?.text || data?.url || (data?.texts && data.texts[0]) || "";
 
                         if (finalContent) {
-                            // SI ES UN LINK DE SPOTIFY JAM, REDIRIGIMOS AL HOME CON EL PARÁMETRO
-                            if (finalContent.includes("spotify.com") && finalContent.includes("/jam/")) {
-                                console.log("Spotify Jam detected, redirecting to Home with Jam URL");
-                                window.location.assign(`/?jamUrl=${encodeURIComponent(finalContent)}`);
+                            const currentUrl = window.location.href;
+                            const encodedContent = encodeURIComponent(finalContent);
+
+                            // 1. Session check to completely block processed intents in Android Cache
+                            const sessionKey = `shared_${encodedContent}`;
+                            if (sessionStorage.getItem(sessionKey)) {
+                                console.log("Share content already processed this session, skipping redirect.");
                                 return;
                             }
 
-                            const redirectUrl = `/create?intentInfo=${encodeURIComponent(finalContent)}`;
+                            // Prevent infinite loops if the redirect has already happened
+                            // Also check decoded strings over searchParams
+                            const urlParams = new URL(currentUrl).searchParams;
+                            const hasJam = urlParams.get('jamUrl') === finalContent;
+                            const hasIntent = urlParams.get('intentInfo') === finalContent;
+
+                            if (currentUrl.includes(encodedContent) || currentUrl.includes(finalContent) || hasJam || hasIntent) {
+                                console.log("Share content already in URL, skipping redirect");
+                                sessionStorage.setItem(sessionKey, "true"); // Mark as processed to be safe
+                                return;
+                            }
+
+                            // Mark as processed before assigning the new location
+                            sessionStorage.setItem(sessionKey, "true");
+
+                            // SI ES UN LINK DE SPOTIFY JAM, REDIRIGIMOS AL HOME CON EL PARÁMETRO
+                            if (finalContent.includes("spotify.com") && finalContent.includes("/jam/")) {
+                                console.log("Spotify Jam detected, redirecting to Home with Jam URL");
+                                window.location.assign(`/?jamUrl=${encodedContent}`);
+                                return;
+                            }
+
+                            const redirectUrl = `/create?intentInfo=${encodedContent}`;
                             console.log("Redirecting to OPA Create Page:", redirectUrl);
                             window.location.assign(redirectUrl);
                         }
