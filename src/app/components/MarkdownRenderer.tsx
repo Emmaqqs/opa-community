@@ -80,7 +80,7 @@ const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRen
     });
 
     return (
-        <div className="prose prose-zinc dark:prose-invert max-w-none prose-pre:bg-transparent prose-pre:p-0">
+        <div className="prose prose-zinc dark:prose-invert max-w-none prose-pre:bg-transparent prose-pre:p-0 overflow-x-hidden break-words">
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMentions]}
                 components={{
@@ -94,15 +94,17 @@ const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRen
                                     <span className="text-xs font-mono text-zinc-500">{match[1]}</span>
                                     <CopyButton content={codeContent} />
                                 </div>
-                                <SyntaxHighlighter
-                                    {...props}
-                                    style={vscDarkPlus}
-                                    language={match[1]}
-                                    PreTag="div"
-                                    className="!m-0 !bg-zinc-950 !p-4 text-sm"
-                                >
-                                    {codeContent}
-                                </SyntaxHighlighter>
+                                <div className="max-w-full overflow-x-auto scrollbar-thin">
+                                    <SyntaxHighlighter
+                                        {...props}
+                                        style={vscDarkPlus}
+                                        language={match[1]}
+                                        PreTag="div"
+                                        className="!m-0 !bg-zinc-950 !p-4 text-sm"
+                                    >
+                                        {codeContent}
+                                    </SyntaxHighlighter>
+                                </div>
                             </div>
                         ) : (
                             <code className={`${className} bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-900 dark:text-zinc-100 font-mono text-[0.9em]`} {...props}>
@@ -212,7 +214,7 @@ const MarkdownRenderer = memo(function MarkdownRenderer({ content }: MarkdownRen
                             );
                         }
                         return (
-                            <a href={href} target="_blank" rel="noopener noreferrer" className="text-zinc-900 dark:text-zinc-100 font-medium underline underline-offset-4 decoration-zinc-300 hover:decoration-zinc-900 transition-colors" {...props}>
+                            <a href={href} target="_blank" rel="noopener noreferrer" className="text-zinc-900 dark:text-zinc-100 font-medium underline underline-offset-4 decoration-zinc-300 hover:decoration-zinc-900 transition-colors break-all" {...props}>
                                 {children}
                             </a>
                         );

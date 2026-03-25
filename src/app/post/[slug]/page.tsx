@@ -562,10 +562,10 @@ date: ${new Date(post.created_at).toISOString()}
         });
 
     return (
-        <div className={`flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 ${isZenMode ? "max-w-3xl mx-auto" : ""}`}>
+        <div className={`flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full overflow-x-hidden ${isZenMode ? "max-w-3xl mx-auto" : ""}`}>
 
             {/* Navigation & Controls */}
-            <div className={`flex items-center justify-between min-w-0 ${isZenMode ? "hidden" : ""}`}>
+            <div className={`flex items-center justify-between min-w-0 px-4 sm:px-0 ${isZenMode ? "hidden" : ""}`}>
                 <Breadcrumbs items={[
                     { label: post.categories?.[0]?.name || "Posts", href: `/?category=${post.categories?.[0]?.name.toLowerCase()}` },
                     { label: post.title, href: `/post/${post.slug}` }
@@ -771,7 +771,7 @@ date: ${new Date(post.created_at).toISOString()}
                 </button>
             )}
 
-            <div className={`flex gap-0 sm:gap-8 lg:gap-16 ${isZenMode ? "justify-center" : ""}`}>
+            <div className={`flex gap-0 sm:gap-8 lg:gap-16 px-4 sm:px-0 ${isZenMode ? "justify-center" : ""}`}>
                 {/* Voting Sidebar (Static on Desktop) */}
                 <div className="hidden sm:flex flex-col items-center gap-2 pt-16">
                     <button
