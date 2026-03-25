@@ -562,7 +562,9 @@ date: ${new Date(post.created_at).toISOString()}
         });
 
     return (
-        <div className={`flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full overflow-x-hidden ${isZenMode ? "max-w-3xl mx-auto" : ""}`}>
+        <div className={`flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 w-full overflow-x-hidden ${isZenMode
+            ? "max-w-3xl mx-auto px-4"
+            : "max-w-6xl mx-auto px-4 sm:px-6 lg:px-8"}`}>
 
             {/* Navigation & Controls */}
             <div className={`flex items-center justify-between min-w-0 px-4 sm:px-0 ${isZenMode ? "hidden" : ""}`}>
@@ -771,7 +773,7 @@ date: ${new Date(post.created_at).toISOString()}
                 </button>
             )}
 
-            <div className={`flex gap-0 sm:gap-8 lg:gap-16 px-4 sm:px-0 ${isZenMode ? "justify-center" : ""}`}>
+            <div className={`flex gap-0 sm:gap-8 lg:gap-16 px-0 min-w-0 ${isZenMode ? "justify-center" : ""}`}>
                 {/* Voting Sidebar (Static on Desktop) */}
                 <div className="hidden sm:flex flex-col items-center gap-2 pt-16">
                     <button
@@ -792,7 +794,7 @@ date: ${new Date(post.created_at).toISOString()}
                 </div>
 
                 {/* Main Content */}
-                <div className={`flex-1 flex flex-col gap-8 ${isZenMode ? "max-w-2xl" : "max-w-4xl"}`}>
+                <div className={`flex-1 flex flex-col gap-8 min-w-0 ${isZenMode ? "max-w-2xl" : "max-w-full lg:max-w-3xl xl:max-w-4xl"}`}>
                     <header className="flex flex-col gap-6">
                         <div className="flex flex-wrap gap-2 items-center">
                             {post.post_type === 'question' && (
