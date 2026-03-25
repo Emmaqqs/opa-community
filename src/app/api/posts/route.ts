@@ -196,6 +196,17 @@ export async function POST(request: Request) {
 
         return NextResponse.json(post, { status: 201 });
     } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.error("DEBUG: Error in POST /api/posts:", {
+            message: error.message,
+            code: error.code,
+            details: error.details,
+            hint: error.hint,
+            stack: error.stack
+        });
+        return NextResponse.json({ 
+            error: error.message,
+            details: error.details,
+            hint: error.hint 
+        }, { status: 500 });
     }
 }
