@@ -2,11 +2,16 @@ import { NextResponse } from "next/server";
 import { supabase, createServerClient } from "@/lib/supabase/client";
 import { v2 as cloudinary } from 'cloudinary';
 
-cloudinary.config({
+const cloudinaryConfig = {
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+};
+
+// Only initialize Cloudinary if keys are present
+if (cloudinaryConfig.cloud_name && cloudinaryConfig.api_key && cloudinaryConfig.api_secret) {
+    cloudinary.config(cloudinaryConfig);
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -170,7 +175,7 @@ export async function POST(request: Request) {
             // Find all Cloudinary URLs in the markdown content
             const cloudinaryUrls = content.match(/https:\/\/res\.cloudinary\.com\/[^) \n]+/g) || [];
 
-            if (cloudinaryUrls.length > 0) {
+            if (cloudinaryUrls.length > 0 && cloudinary.config().cloud_name) {
                 // Extract public IDs from URLs
                 const publicIds = cloudinaryUrls.map((url: string) => {
                     // Typical URL: https://res.cloudinary.com/<cloud_name>/image/upload/v12345/opa_uploads/abcde.webp
