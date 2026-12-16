@@ -1,0 +1,367 @@
+"use client";
+
+import { use, useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Category } from "@/lib/types";
+import MarkdownRenderer from "@/app/components/MarkdownRenderer";
+import MentionTextarea from "@/app/components/MentionTextarea";
+import { Eye, Edit3, Plus } from "lucide-react";
+import { authService } from "@/lib/auth";
+import Modal from "@/app/components/Modal";
+
+export default function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
+    const router = useRouter();
+    const { id } = use(params);
+    const [categories, setCategories] = useState<Category[]>([]);
+    const [title, setTitle] = useState("");
+    const [content, setContent] = useState("");
+    const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isSuccess, setIsSuccess] = useState(false);
+
+    // New Category State
+    const [isAddingCategory, setIsAddingCategory] = useState(false);
+    const [newCategoryName, setNewCategoryName] = useState("");
+    const [parentCategoryId, setParentCategoryId] = useState<number | "none">("none");
+
+    const [alertState, setAlertState] = useState<{ message: string; onConfirm?: () => void } | null>(null);
+
+    // Preview State
+    const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
+
+    useEffect(() => {
+        async function fetchInitialData() {
+            try {
+                // Fetch Categories
+                const catRes = await fetch("/api/categories");
+                const catData = await catRes.json();
+                setCategories(catData);
+
+                // Fetch Post to edit
+                const postRes = await fetch(`/api/posts/${id}`);
+                if (!postRes.ok) throw new Error("Error fetching post data");
+                const postData = await postRes.json();
+
+                setTitle(postData.title || "");
+                setContent(postData.content || "");
+                setSelectedCategories(postData.categories?.map((c: any) => c.id) || []);
+
+            } catch (err) {
+                console.error(err);
+                setAlertState({ message: "Hubo un error cargando los datos de la publicación." });
+            }
+        }
+        fetchInitialData();
+    }, [id]);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const user = await authService.getUser();
+
+        if (!user) {
+            setAlertState({
+                message: "Debes iniciar sesión para publicar.",
+                onConfirm: () => router.push("/login")
+            });
+            return;
+        }
+
+        if (!title.trim() || !content.trim() || selectedCategories.length === 0) {
+            setAlertState({ message: "Por favor completa todos los campos obligatorios." });
+            return;
+        }
+
+        setIsSubmitting(true);
+        try {
+            const token = await authService.getToken();
+            const res = await fetch(`/api/posts/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    title,
+                    content,
+                    category_ids: selectedCategories
+                })
+            });
+
+            if (!res.ok) throw new Error("Error al publicar la edición");
+
+            setIsSuccess(true);
+            setTimeout(() => {
+                router.push("/");
+            }, 2000);
+        } catch (error) {
+            console.error(error);
+            setAlertState({ message: "Hubo un error al guardar los cambios." });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const toggleCategory = (id: number) => {
+        setSelectedCategories((prev) =>
+            prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+        );
+    };
+
+    const handleAddCategory = async () => {
+        if (!newCategoryName.trim()) return;
+
+        try {
+            const token = await authService.getToken();
+            const res = await fetch("/api/categories", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    name: newCategoryName.trim(),
+                    parent_id: parentCategoryId === "none" ? null : parentCategoryId
+                })
+            });
+
+            if (!res.ok) throw new Error("Error al crear categoría");
+
+            const savedCat = await res.json();
+            setCategories([...categories, savedCat]);
+            setSelectedCategories([...selectedCategories, savedCat.id]);
+            setNewCategoryName("");
+            setParentCategoryId("none");
+            setIsAddingCategory(false);
+        } catch (error) {
+            console.error(error);
+            setAlertState({ message: "No se pudo crear la categoría." });
+        }
+    };
+
+    if (isSuccess) {
+        return (
+            <div className="flex flex-col items-center justify-center py-20 animate-in zoom-in duration-500">
+                <div className="h-20 w-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center text-4xl mb-6">
+                    ✓
+                </div>
+                <h1 className="text-3xl font-bold mb-2">¡Publicación Exitosa!</h1>
+                <p className="text-zinc-500">Redirigiéndote al feed...</p>
+            </div>
+        );
+    }
+
+    const rootCategories = categories.filter(c => !c.parent_id);
+
+    return (
+        <div className="flex flex-col gap-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* Header */}
+            <div className="flex flex-col gap-4">
+                <Link href="/" className="text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors flex items-center gap-2">
+                    ← Volver al feed
+                </Link>
+                <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                    Editar Publicación
+                </h1>
+                <p className="text-zinc-500 dark:text-zinc-400 max-w-xl">
+                    Actualiza o corrige información valiosa que el grupo necesita saber.
+                </p>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+                {/* Title Input */}
+                <div className="flex flex-col gap-2">
+                    <label htmlFor="title" className="text-sm font-bold uppercase tracking-wider text-zinc-500">
+                        Título de la publicación <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                        id="title"
+                        type="text"
+                        required
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder="Ej: Cómo configurar Docker para Node.js"
+                        className="w-full h-14 px-0 text-3xl font-bold bg-transparent border-b border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-zinc-500 dark:focus:border-zinc-400 transition-all placeholder:text-zinc-200 dark:placeholder:text-zinc-800"
+                    />
+                </div>
+
+                {/* Categories Selection */}
+                <div className="flex flex-col gap-4">
+                    <span className="text-sm font-bold uppercase tracking-wider text-zinc-500">
+                        Categorías <span className="text-red-500">*</span>
+                    </span>
+
+                    <div className="flex flex-col gap-6">
+                        {rootCategories.map(rootCat => {
+                            const subs = categories.filter(c => c.parent_id === rootCat.id);
+                            return (
+                                <div key={rootCat.id} className="flex flex-col gap-3">
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleCategory(rootCat.id)}
+                                            className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${selectedCategories.includes(rootCat.id)
+                                                ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                                                : "bg-transparent border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:border-zinc-400"
+                                                }`}
+                                        >
+                                            {rootCat.name}
+                                        </button>
+                                        <div className="h-px flex-1 bg-zinc-100 dark:bg-zinc-800" />
+                                    </div>
+
+                                    {subs.length > 0 && (
+                                        <div className="flex flex-wrap gap-2 pl-6 border-l-2 border-zinc-100 dark:border-zinc-800 ml-4 py-1">
+                                            {subs.map(sub => (
+                                                <button
+                                                    key={sub.id}
+                                                    type="button"
+                                                    onClick={() => toggleCategory(sub.id)}
+                                                    className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${selectedCategories.includes(sub.id)
+                                                        ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white"
+                                                        : "bg-zinc-50 dark:bg-zinc-900/50 border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:border-zinc-400"
+                                                        }`}
+                                                >
+                                                    {sub.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+
+                        {isAddingCategory ? (
+                            <div className="flex flex-col gap-3 p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 max-w-md animate-in slide-in-from-top-2 duration-300">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Nueva Categoría</span>
+                                <input
+                                    type="text"
+                                    autoFocus
+                                    placeholder="Nombre de la categoría..."
+                                    value={newCategoryName}
+                                    onChange={(e) => setNewCategoryName(e.target.value)}
+                                    className="px-4 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black focus:outline-none focus:ring-1 focus:ring-zinc-400"
+                                />
+
+                                <select
+                                    value={parentCategoryId}
+                                    onChange={(e) => setParentCategoryId(e.target.value === "none" ? "none" : Number(e.target.value))}
+                                    className="px-4 py-2 rounded-lg text-sm border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black text-zinc-500"
+                                >
+                                    <option value="none">Sin Padre (Categoría Principal)</option>
+                                    {rootCategories.map(c => (
+                                        <option key={c.id} value={c.id}>Subcategoría de: {c.name}</option>
+                                    ))}
+                                </select>
+
+                                <div className="flex justify-end gap-2 mt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsAddingCategory(false)}
+                                        className="px-4 py-2 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleAddCategory}
+                                        className="px-6 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold hover:opacity-80 transition-opacity"
+                                    >
+                                        Añadir
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setIsAddingCategory(true)}
+                                className="w-full py-4 rounded-2xl text-xs font-bold border-2 border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-zinc-600 hover:border-zinc-400 dark:hover:text-zinc-300 transition-all flex items-center justify-center gap-2"
+                            >
+                                + Nueva Categoría / Subcategoría
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                {/* Content Editor with Tabs */}
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2">
+                        <span className="text-sm font-bold uppercase tracking-wider text-zinc-500">
+                            Contenido (Markdown) <span className="text-red-500">*</span>
+                        </span>
+                        <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 rounded-lg">
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('edit')}
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'edit' ? "bg-white dark:bg-zinc-800 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                            >
+                                <Edit3 size={14} />
+                                Editor
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('preview')}
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${viewMode === 'preview' ? "bg-white dark:bg-zinc-800 shadow-sm text-zinc-900 dark:text-white" : "text-zinc-500 hover:text-zinc-700"}`}
+                            >
+                                <Eye size={14} />
+                                Vista Previa
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="min-h-[400px]">
+                        {viewMode === 'edit' ? (
+                            <MentionTextarea
+                                value={content}
+                                onChange={(val) => setContent(val)}
+                                placeholder="Describe tu solución técnica aquí..."
+                                className="w-full min-h-[400px] p-6 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-500 transition-all font-mono text-sm leading-relaxed"
+                            />
+                        ) : (
+                            <div className="p-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black min-h-[400px]">
+                                {content.trim() ? (
+                                    <MarkdownRenderer content={content} />
+                                ) : (
+                                    <div className="flex items-center justify-center h-full text-zinc-400 italic py-20">
+                                        Nada que mostrar todavía... empieza a escribir en el editor.
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Submit */}
+                <div className="flex items-center justify-end gap-4 pb-20 mt-4">
+                    <button
+                        type="button"
+                        onClick={() => router.push(`/post/${id}`)}
+                        className="px-6 py-2 text-sm font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+                    >
+                        Cancelar Edición
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className={`px-8 py-3 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl text-sm font-bold hover:opacity-90 transition-all shadow-lg shadow-zinc-500/10 active:scale-95 flex items-center gap-2 ${isSubmitting ? "opacity-50 cursor-not-allowed" : ""}`}
+                    >
+                        {isSubmitting ? (
+                            <>
+                                <span className="h-4 w-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                                Guardando...
+                            </>
+                        ) : "Guardar Cambios"}
+                    </button>
+                </div>
+            </form>
+
+            <Modal isOpen={!!alertState} onClose={() => {
+                if (alertState?.onConfirm) alertState.onConfirm();
+                setAlertState(null);
+            }} title="Aviso">
+                {alertState?.message}
+            </Modal>
+        </div>
+    );
+}
