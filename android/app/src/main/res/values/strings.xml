@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">OPA</string>
-    <string name="title_activity_main">OPA</string>
-    <string name="package_name">com.opa.app</string>
-    <string name="custom_url_scheme">com.opa.app</string>
-</resources>
